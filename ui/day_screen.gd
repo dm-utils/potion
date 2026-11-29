@@ -18,6 +18,7 @@ var level := 0
 var puzzles: Array = [] ## puzzles on screen: dictionaries with at least "par"
 var attempts: Array = [] ## a WhiteAttempt per level
 var times: Array = [] ## ms per level before the current run of the clock
+var solved_at: Array = [] ## unix seconds of the solving move per level, 0 = none
 var margin: MarginContainer ## root margin container; its margins follow _insets_for
 var view: Control
 var title: Label
@@ -288,6 +289,7 @@ func _open_day() -> void:
 	puzzles = _load_day(date)
 	attempts = []
 	times = _zero_times()
+	solved_at = _zero_times()
 	var saved: Array = _save.days.get(date, [])
 	for i in puzzles.size():
 		var a := _new_attempt(puzzles[i], _count_mode(false))
@@ -295,6 +297,9 @@ func _open_day() -> void:
 		attempts.append(a)
 		if i < times.size():
 			times[i] = int(saved[i].time_ms) if i < saved.size() else 0
+			# format-1 solves stay without a moment; never guessed
+			if i < saved.size() and a.solved():
+				solved_at[i] = int(saved[i].get("solved_at", 0))
 	level = 0
 	for i in attempts.size():
 		if not attempts[i].solved():
@@ -309,6 +314,7 @@ func _open_practice() -> void:
 	puzzles = _load_practice(practice_index)
 	attempts = []
 	times = _zero_times()
+	solved_at = _zero_times()
 	for p in puzzles:
 		attempts.append(_new_attempt(p, _count_mode(true)))
 	_show_level()
@@ -429,6 +435,8 @@ func _on_move(move: Variant) -> void:
 	_view_update(a)
 	if a.solved():
 		_stop_clock()
+		if level < solved_at.size() and solved_at[level] == 0:
+			solved_at[level] = int(Time.get_unix_time_from_system())
 		attempt_solved.emit(level, a.count())
 	_store()
 	_refresh()
@@ -510,12 +518,19 @@ func _share() -> void:
 func _store() -> void:
 	if practice or _debug.has("shot"):
 		return
+	var saved: Array = _save.days.get(date, [])
 	var list := []
 	for i in attempts.size():
 		var t: int = times[i]
 		if i == level and _clock_from >= 0:
 			t = _elapsed()
-		list.append(WhiteProgress.entry(attempts[i].record, t, attempts[i].solved()))
+		var solved: bool = attempts[i].solved()
+		var at: int = solved_at[i] if solved and i < solved_at.size() else 0
+		var fresh := WhiteProgress.entry(attempts[i].record, t, solved, at)
+		list.append(WhiteProgress.merged(saved[i] if i < saved.size() else null, fresh))
+	# levels beyond the attempts stay as saved
+	for i in range(attempts.size(), saved.size()):
+		list.append(saved[i])
 	_save.days[date] = list
 	WhiteProgress.write(_save_path(), _save)
 	progress_saved.emit()
