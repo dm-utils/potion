@@ -1,6 +1,6 @@
 # White Kit - design
 
-Status: version 0.3.0 designed, not built (section 14); version 0.2.0 built and tagged (section 13); version 0.1.0
+Status: version 0.4.0 designed, not built (section 15); version 0.3.0 built (section 14); version 0.2.0 built and tagged (section 13); version 0.1.0
 built and tagged, White Shift migrated onto it (section 10) and updated to 0.2.0.
 Decisions with their trade-offs are in `docs/adr/`; terms are defined in `docs/glossary.md`; code and release rules
 are in `docs/conventions.md`.
@@ -436,40 +436,81 @@ Acceptance (with the fixture rules of section 5.13 and with White Shift's exampl
 The progress file, read so that a damaged file never stops the game and whatever is usable is kept. The logic is moved
 unchanged from White Shift's former `ui/main.gd` `_load_save` (after fix ce16f44).
 
-File format (unchanged from White Shift):
+File format 2 (from kit 0.4.0, ADR 0009; the why is Pulse ADR 0002 D5 and Pulse design §13.5):
 
 ```json
-{"lang": "nl", "days": {"2026-11-17": [{"record": "DRzUR", "time_ms": 41250, "solved": true}, ...]}}
+{"format": 2, "lang": "nl", "days": {"2026-11-17": [
+  {"record": "DRzUR", "time_ms": 41250, "solved": true, "solved_at": 1794929100},
+  {"record": "DL", "time_ms": 9000, "solved": false},
+  {"record": "", "time_ms": 0, "solved": false}
+]}}
 ```
+
+Format 1 (kit 0.1.0 to 0.3.0, White Shift before the kit) is the same without `format` and without `solved_at`. Both
+are read by the same `sanitize`; nothing is migrated (ADR 0009 D1).
 
 ```gdscript
 class_name WhiteProgress
 const DEFAULT_PATH := "user://progress.json"
-static func empty(default_lang: String) -> Dictionary                       # {"lang": default_lang, "days": {}}
+const FORMAT := 2
+static func empty(default_lang: String) -> Dictionary                       # {"format": FORMAT, "lang": default_lang, "days": {}}
 static func sanitize(data: Variant, languages: PackedStringArray, default_lang: String) -> Dictionary
 static func read(path: String, languages: PackedStringArray, default_lang: String) -> Dictionary
 static func write(path: String, data: Dictionary) -> bool                   # JSON.stringify(data); false when the file cannot be opened
-static func entry(record: String, time_ms: int, solved: bool) -> Dictionary # {"record", "time_ms", "solved"}
+static func entry(record: String, time_ms: int, solved: bool, solved_at: int = 0) -> Dictionary
+static func merged(old: Variant, fresh: Dictionary) -> Dictionary
 ```
 
-`sanitize` rules (exactly the White Shift behaviour):
+- `entry`: `{"record", "time_ms", "solved"}`, plus `"solved_at": solved_at` only when `solved_at > 0`.
+- `merged`: a deep copy of `old` when it is a Dictionary, else `{}`; every key of `fresh` is written over it; when
+  `fresh` has no `solved_at`, `solved_at` is erased from the result. Unknown keys of `old` stay (ADR 0009 D3).
+
+`sanitize` rules (the White Shift behaviour of 0.3.0, plus the three marked 0.4.0):
 
 - Start from `empty(default_lang)`. When `data` is not a Dictionary, return that.
+- 0.4.0: `format` is `FORMAT`, except when `data.format` is a whole number above `FORMAT`: then that number (as int) is
+  kept. Any other value, or none, gives `FORMAT`.
 - `lang` is kept when it is a String contained in `languages`.
+- 0.4.0: every other top-level key (not `format`, `lang`, `days`) is copied unchanged (deep copy).
 - `days` must be a Dictionary, else there are no days. A day is kept only when its key is a String and its value an
   Array.
 - Per element of a kept day: a Dictionary gives `record` (when a String, else `""`) and `time_ms`
   (`maxi(0, int(value))` when the value is a float, else 0); anything else gives an empty entry. `solved` is always
   stored as `false` (it is derived again by replay).
+- 0.4.0, per Dictionary element: `solved_at` is kept as `int(value)` when the value is a float, whole and at least 1,
+  else left out. Every other key (not `record`, `time_ms`, `solved`, `solved_at`) is copied unchanged (deep copy).
 - The list length is kept as it is; the screen ignores extra levels and fills missing ones.
 
 `read` returns `empty(default_lang)` when the file is missing or not valid JSON (parsed with `JSON.new().parse()`, so
 without error output), else `sanitize(parsed)`.
 
-Acceptance: every damaged-file case of White Shift's `test_ui_progress` and `test_damaged_progress` gives the same
-result through `sanitize` directly (kit test, no scene needed); `read` of a missing file and of `"not json"` gives the
-empty structure; `write` followed by `read` round-trips a valid structure. Kit tests use their own file names under
-`user://` (prefix `white_kit_test_`) and delete them afterwards.
+Day screen (`WhiteDayScreen`, 5.12; ADR 0009 D2):
+
+- New member `var solved_at: Array = []`: unix seconds per level, 0 = none; kept in step with `times`.
+- `_open_day()`: after replaying level `i`, `solved_at[i]` = the saved `solved_at` when the attempt is solved and the
+  saved entry has one, else 0. `_open_practice()`: all 0.
+- `_on_move(move)`: when the effective move solves the attempt and `solved_at[level] == 0`, set
+  `solved_at[level] = int(Time.get_unix_time_from_system())` before `_store()`.
+- `_store()`: per level `i`, `WhiteProgress.merged(saved[i] or null, WhiteProgress.entry(record, time, solved,
+  solved_at[i] when solved else 0))`, where `saved` is the current `_save.days[date]`; saved elements beyond the number
+  of attempts are appended unchanged. Practice and `--shot` still store nothing.
+
+Acceptance (kit tests; AC-S1 to AC-S4 of Pulse design §13.5):
+
+- Every damaged-file case of White Shift's `test_ui_progress` and `test_damaged_progress` gives the same `record`,
+  `time_ms`, `solved` and list lengths through `sanitize` directly (no scene needed); `read` of a missing file and of
+  `"not json"` gives the empty structure, with `"format": 2`; `write` followed by `read` round-trips a valid structure.
+- A format-1 file with solved and unsolved levels loads in the screen with the same records, times and solved levels;
+  no entry gets `solved_at`; after the next effective move the file has `"format": 2` (AC-S1).
+- The solving move writes `solved_at` within 2 seconds of `Time.get_unix_time_from_system()`. Switching level, solving
+  another level, toggling the language and re-creating the screen from the file leave it unchanged (AC-S2).
+- An unsolved level has no `solved_at`; a saved `solved_at` on a level whose record does not replay to solved is gone
+  after the next store; practice writes nothing (AC-S3).
+- `"rev": 2` and `"x": {"a": 1}` in an entry and `"x": {"a": 1}` at the top level survive `read`, a move and a language
+  toggle with equal JSON values (a whole number may come back as `2.0`); `"format": 3` stays 3; `"format": "2"`,
+  `1.5` or `-1` give 2; `solved_at` of `"x"`, `0`, `-5` or `1.5` is left out (AC-S4).
+
+Kit tests use their own file names under `user://` (prefix `white_kit_test_`) and delete them afterwards.
 
 ### 5.9 WhiteText (`core/text.gd`)
 
@@ -670,7 +711,8 @@ Flow (same as White Shift):
   file unless `--shot`, then refreshes), `_share()` (clipboard, message `line + "\n" + t("copied")`, line =
   `WhiteFormat.day_line(t("share_line"), number, counts, pars)` with `null` for unsolved levels), `_store()` (nothing
   in practice or with `--shot`; else one `WhiteProgress.entry` per level - the running level with its live clock -
-  into `_save.days[date]`, `WhiteProgress.write`, emit `progress_saved`), `_elapsed()`, `_stop_clock()`, `_process()`
+  into `_save.days[date]`, from 0.4.0 merged with the saved entry and with `solved_at` (5.8),
+  `WhiteProgress.write`, emit `progress_saved`), `_elapsed()`, `_stop_clock()`, `_process()`
   (updates the clock label while it runs): as in White Shift. From 0.3.0 `_elapsed()` leaves out the running part
   while `--shot` is given (section 14.2).
 - `_unhandled_input`: a key press without echo: Z or Backspace -> `_on_undo()`; R -> `_on_restart()`; otherwise
@@ -884,6 +926,15 @@ integers of 2^53 or more (for example raw seeds) are stored as strings (A9).
 
 Section 5.8. Games share the format; each game has its own file because each is a separate web origin
 (`play.white-<name>.steefbeest.nl`) and a separate app.
+
+| Format | Kit | Marker | Per entry |
+|---|---|---|---|
+| 1 | 0.1.0 to 0.3.0 | no `format` key | `record`, `time_ms`, `solved` |
+| 2 | from 0.4.0 | `"format": 2` | as 1, plus `solved_at` (unix seconds) on solved levels; unknown keys kept |
+
+Rules (ADR 0009): every format is readable by the same code; a later format may only add keys; a change that older
+code cannot read gets a new file name. Frozen with the progress format, from the first store build with a daily puzzle:
+the day key (the puzzle day, `WhiteDaily`), the level position in the day's list and the record grammar (6.1).
 
 ## 7. Tools and CI
 
@@ -1707,3 +1758,18 @@ otherwise on `develop` as for `v0.1.0` and `v0.2.0` (the same merge-commit rule 
   line; scenario and project paths are relative to the current directory.
 - `before-after` against `v0.2.0` on White Shift (seven scenarios): six `same`; `--keys` differs only in the clock box
   (`keys.png 192 pixels box 682,235,13,18`), as announced in 14.2.
+
+## 15. Release 0.4.0: progress format 2
+
+Scope: `WhiteProgress` format 2 and the day screen's `solved_at` (5.8, 6.3, ADR 0009). No other API change. Needed
+before White Shift's store build (Pulse ADR 0002 D5).
+
+1. `core/progress.gd` and `ui/day_screen.gd` as in 5.8, with the kit tests of 5.8; kit CI threshold raised to the new
+   check count (7.2).
+2. `CHANGELOG.md` section `0.4.0` (format 2, `solved_at`, unknown keys kept, new `entry` parameter, `merged`; note that
+   an older kit reading a format-2 file drops `solved_at` and unknown keys), `VERSION` and `WhiteKit.VERSION` `0.4.0`,
+   template threshold, tag `v0.4.0` (section 8).
+3. White Shift updates to `v0.4.0` (section 8): its tests stay green and an existing `progress.json` loads with the
+   same position, count and record (AC-S1). Its store release checklist names `v0.4.0` as the minimum kit (AC-S6).
+
+Acceptance: the items of 5.8; kit CI and White Shift CI green.

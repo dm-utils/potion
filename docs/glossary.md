@@ -28,7 +28,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | FNV-1a | The 64-bit hash that turns a seed text into a seed (`WhiteSeed.fnv1a64`). |
 | Frozen shot clock | In debug screenshot mode (`--shot`) the screen shows the stored time without the running part, so screenshots do not depend on machine speed (kit 0.3.0). |
 | Game alias | An old game id that the platform (Pulse) still accepts and maps to the current one (`GAME_ALIASES`, `whitecap` -> `white-cap`); removed once all installed builds use the new id (ADR 0008). |
-| Game id | The repository name of a game, lowercase `white-<name>` (`white-cap`, `white-lie`, `white-glove`, `white-shift`, `white-tally`, `white-sum`, `white-drift`); first part of a puzzle game's seed texts and the id of a game on the platform (ADR 0008). |
+| Game id | The repository name of a game, lowercase `white-<name>` (`white-cap`, `white-lie`, `white-glove`, `white-shift`, `white-tally`, `white-sum`, `white-drift`, `white-maze`); first part of a puzzle game's seed texts and the id of a game on the platform (ADR 0008). |
 | Hook | A virtual function of a kit base class that a game overrides (`_load_day`, `_generate`, `_draw_tile_face`, ...). |
 | Host project | A throw-away Godot project that contains the kit at `addons/white_kit`, used to run the kit's own tests. |
 | Kit version | The semantic version in `VERSION` and `WhiteKit.VERSION`; released as tag `v<version>`. |
@@ -51,7 +51,8 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Practice-only screen | The day screen opened directly in practice, on a random set (set 0 with `--practice`), without a mode button and without daily puzzles (`_practice_only`, kit 0.2.0). White Tally phase 1. |
 | Practice set | Puzzles (one per level) from a game's practice file, not tied to a date and not saved. |
 | Precomputed puzzles | Puzzles generated ahead of time with the precompute tool and shipped as JSON in the game. |
-| Progress file | `user://progress.json`: language and, per day, the record, time and solved flag of every level (`WhiteProgress`). |
+| Progress file | `user://progress.json`: language and, per day, the record, time, solved flag and solve moment of every level (`WhiteProgress`). |
+| Progress format (`format`, `WhiteProgress.FORMAT`) | Version number at the top of the progress file. No key means format 1 (kit up to 0.3.0); format 2 (kit 0.4.0) adds `solved_at` and keeps unknown keys. Later formats may only add keys (ADR 0009). |
 | Promo site | The static site of a game at `https://<game id>.steefbeest.nl` (Pulse `apps/<game id>-site`). |
 | Puzzle number | Day count of a daily set; `#1` is the game's first day, the day before is 0, earlier days are negative. |
 | Puzzle store (`WhitePuzzleStore`) | Loader for a game's daily and practice puzzle files, with a game-supplied converter. |
@@ -70,6 +71,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Seed text | The text hashed into a seed: `<game id>\|<date>\|<level>` for daily puzzles, `<game id>-practice\|<index>\|<level>` for practice sets. |
 | Share line | One line with the day's counts and pars, without moves (`WhiteFormat.day_line`). |
 | Shake | Feedback of `WhiteTileView` for an ignored cell move: the source tile wobbles sideways briefly. |
+| Solve moment (`solved_at`) | Unix time in whole seconds (UTC, device clock) of the move that solved a daily level; written once, absent while unsolved and for solves from format 1. Never used to rank (ADR 0009 D2). |
 | Static cell | A non-empty cell of `WhiteTileView` that is not a tile (for example White Drift's block): drawn by `_draw_static`, never moves or vanishes. |
 | Technical name | Any name used by tools rather than players: repository, local folder, game id, design folder, host name, Pulse app folder, worker name part, workflow file. Always lowercase `white-<name>` (ADR 0008). |
 | Tile view (`WhiteTileView`) | Kit 0.3.0 base class for the board view of a square-cell tile game: layout, tile registry with stable ids, animation from view steps, shake, nudge and input. The game draws its tiles through hooks. |
