@@ -104,7 +104,8 @@ func _frozen_clock() -> void:
 
 
 func _versions() -> void:
-	_check.call(WhiteKit.VERSION == "0.3.0", "kit version is 0.3.0")
+	var v := Array(WhiteKit.VERSION.split(".")).map(func(p: String) -> int: return int(p))
+	_check.call(v[0] > 0 or v[1] >= 3, "kit version is 0.3.0 or later (%s)" % WhiteKit.VERSION)
 	var root := "res://addons/white_kit/"
 	var rx := RegEx.create_from_string("run_kit_tests\\.tscn -- --min-checks=(\\d+)")
 	var kit := rx.search(FileAccess.get_file_as_string(root + ".github/workflows/ci.yml"))

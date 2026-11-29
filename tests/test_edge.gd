@@ -133,7 +133,7 @@ func _attempt_edges() -> void:
 
 func _progress_input() -> void:
 	var weird := {"lang": "nl", "days": {
-		"a": [[], {}, "s", true, 1.5, null, {"record": ["U"], "time_ms": [1]}, {"record": "U", "time_ms": 123.9, "extra": 1}],
+		"a": [[], {}, "s", true, 1.5, null, {"record": ["U"], "time_ms": [1]}, {"record": "U", "time_ms": 123.9, "extra": 1.0}],
 		"b": [],
 		"c": {"x": 1},
 		"d": 3,
@@ -141,7 +141,7 @@ func _progress_input() -> void:
 	var s := WhiteProgress.sanitize(weird, LANGS, "nl")
 	_check.call(s.days.keys() == ["a", "b"], "only list days survive")
 	_check.call(s.days.a.size() == 8, "every element of a kept day becomes an entry")
-	_check.call(s.days.a[7] == {"record": "U", "time_ms": 123, "solved": false}, "fractional time is cut, extra fields dropped")
+	_check.call(s.days.a[7] == {"record": "U", "time_ms": 123, "solved": false, "extra": 1.0}, "fractional time is cut, extra fields kept (0.4.0)")
 	_check.call(s.days.a[6] == {"record": "", "time_ms": 0, "solved": false}, "list-typed fields are replaced")
 	_check.call(s.days.b == [], "an empty day stays empty")
 	# in memory the times are ints; only the file form (floats) is trusted, so idempotence holds through the file
@@ -170,7 +170,7 @@ func _progress_input() -> void:
 	var g := FileAccess.open(path, FileAccess.WRITE)
 	g.store_string("{\"lang\":\"en\"}")
 	g.close()
-	_check.call(WhiteProgress.read(path, LANGS, "nl") == {"lang": "en", "days": {}}, "a file with only a language keeps it")
+	_check.call(WhiteProgress.read(path, LANGS, "nl") == {"format": 2, "lang": "en", "days": {}}, "a file with only a language keeps it")
 
 	# save, load, save again: stable bytes
 	var data := WhiteProgress.empty("en")

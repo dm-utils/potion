@@ -12,7 +12,7 @@ func _write(text: String) -> void:
 
 func run(check: Callable, _node: Node) -> void:
 	var empty := WhiteProgress.empty("nl")
-	check.call(empty == {"lang": "nl", "days": {}}, "empty structure")
+	check.call(empty == {"format": 2, "lang": "nl", "days": {}}, "empty structure has format 2")
 	check.call(WhiteProgress.sanitize(null, LANGS, "nl") == empty, "null is the empty structure")
 	check.call(WhiteProgress.sanitize([1, 2], LANGS, "nl") == empty, "a list is the empty structure")
 	check.call(WhiteProgress.sanitize("x", LANGS, "nl") == empty, "a string is the empty structure")
