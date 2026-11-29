@@ -5,7 +5,7 @@ random generator, precomputed puzzle loading, attempt records with undo and two 
 Dutch/English texts, the shared day screen, a tile board view with animation and input, a safe-area helper, a test
 runner base, a precompute tool skeleton, screenshot tooling and CI building blocks.
 
-Status: version 0.3.0. See `docs/design.md` and `docs/adr/`.
+Status: version 0.4.0. See `docs/design.md` and `docs/adr/`.
 
 ## Use in a game
 
@@ -13,7 +13,7 @@ The repository root is the addon root. Add it as a submodule at a release tag:
 
 ```bash
 git submodule add https://github.com/dm-utils/white-kit.git addons/white_kit
-git -C addons/white_kit checkout v0.3.0
+git -C addons/white_kit checkout v0.4.0
 git add .gitmodules addons/white_kit
 ```
 

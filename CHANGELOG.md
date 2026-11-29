@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0
+
+Progress file format 2 (design 5.8, 6.3, section 15; ADR 0009). Files of 0.3.0 load unchanged.
+
+- `WhiteProgress`: constant `FORMAT` (2); `empty()` and `sanitize()` give `"format": 2`, a whole `format` above 2 is
+  kept. `entry()` takes an optional `solved_at` (unix seconds, key only when above 0). New `merged(old, fresh)`.
+- `sanitize` keeps `solved_at` when it is a whole number of at least 1, and keeps unknown keys at the top level and per
+  entry (deep copy) instead of dropping them. Unknown whole numbers may come back as `2.0` (same JSON value).
+- `WhiteDayScreen`: member `solved_at` per level next to `times`. The solving move sets it once; level switches,
+  language changes, practice and reloads leave it unchanged. Levels solved in a format-1 file get none. `_store()`
+  merges each level with its saved entry, so unknown keys and saved levels beyond the level count stay; a `solved_at`
+  on a record that does not replay to solved is dropped.
+- Breaking for a downgrade only: a 0.3.0 build reading a format-2 file drops `solved_at` and unknown keys. A game must
+  not go back to an older kit once it has shipped 0.4.0.
+- Tests that encoded the 0.3.0 behaviour changed: the empty structure has `format`, extra entry keys are kept, the
+  0.3.0 version check accepts later versions.
+- Kit CI and `templates/ci.yml`: `--min-checks` raised to 1064.
+
 ## 0.3.0
 
 All additions are backward compatible; a game that overrides nothing new behaves as with 0.2.0 (ADR 0007).
