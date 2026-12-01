@@ -138,6 +138,17 @@ addons/white_kit/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
   bounding box, and `build/shots/diff/` shows the differing pixels in red. Expected differences are named in the kit
   changelog (for example the clock in shots with `--keys` from 0.3.0).
 
+## Art assets (games, design 16, ADR 0010)
+
+- Illustrations live in `art/<theme>/` (and `art/shared/`) as one cleaned SVG per element, named
+  `piece_*`, `deco_*` or `frame_*` (`[a-z0-9_]+`), sized in base units, with their `.import` files committed.
+- No `<filter>`, `<use>`, `href`, `<text>`, `<style>`, `class=` or `<image>` in any SVG under `art/` or in `icon.svg`;
+  the game's `tests/test_art.gd` checks it.
+- Import at `svg/scale` 3.0 (2.0 for decor above 256 base units) with mipmaps; no imported texture above 2048 px.
+- Shadows, thickness, gloss, big planes and gradients are drawn with code from the theme's colour table.
+- `sim/`, `data/` and generator tools never change in art work.
+- Player choices (theme, numbers) go to `user://settings.json`, never into the progress file.
+
 ## Branches and releases
 
 - `develop` is the working branch; `main` is protected and updated through pull requests only; CI runs on pushes to

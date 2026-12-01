@@ -1,6 +1,7 @@
 # White Kit - design
 
-Status: version 0.4.0 designed, not built (section 15); version 0.3.0 built (section 14); version 0.2.0 built and tagged (section 13); version 0.1.0
+Status: art layer and themed skins designed for the games, built per game first, kit part later (section 16, ADR
+0010); version 0.4.0 designed, not built (section 15); version 0.3.0 built (section 14); version 0.2.0 built and tagged (section 13); version 0.1.0
 built and tagged, White Shift migrated onto it (section 10) and updated to 0.2.0.
 Decisions with their trade-offs are in `docs/adr/`; terms are defined in `docs/glossary.md`; code and release rules
 are in `docs/conventions.md`.
@@ -1773,3 +1774,414 @@ before White Shift's store build (Pulse ADR 0002 D5).
    same position, count and record (AC-S1). Its store release checklist names `v0.4.0` as the minimum kit (AC-S6).
 
 Acceptance: the items of 5.8; kit CI and White Shift CI green.
+
+## 16. Art layer and themed skins (#117)
+
+Steef chose an illustrated design per game (board ticket #117, designs in
+`$STEEF_GIT/steef-ai/docs/white/ideas/<game>/graphics-2026-11-30-ronde2*.html`; White Marble from round 1,
+`graphics-2026-11-30.html`, direction A Kantelbord). This section says how such a design becomes a Godot screen, the
+same way in every game. Decisions and rejected alternatives: ADR 0010. The per-game notes (which elements, which file
+and section, special cases) are in the board ticket under "Per spel".
+
+The work is done per game, by one developer per game, in parallel. Nothing in this section needs a kit release first:
+every game builds a small helper of its own with a fixed interface (16.8) that moves into the kit later (16.11).
+
+### 16.1 Scope and assumptions
+
+In scope per game: pieces (tiles, stones, markers), board surface, frame around the board, backdrop (the world around
+the board), depth (shadow, thickness, gloss), restyled labels and buttons of the existing screen, the app icon, debug
+screenshots and an asset test. White Flag and White Glove get two themes. Out of scope: rules, solver, generator,
+puzzle data, texts other than the new option labels, sound, new animations beyond what 16.10 lists as optional, the
+promo site itself (16.7).
+
+| # | Assumption | Consequence if wrong |
+|---|---|---|
+| R1 | Godot's texture importer rasterises SVG with ThorVG at import time at `svg/scale`; it supports paths, basic shapes, linear and radial gradients, opacity, transforms and `clipPath`; SVG filters (`feDropShadow`, `feGaussianBlur`), `<text>` and CSS are not supported or not reliable. White Glove already ships imported SVG props this way (`assets/props/*.svg`). | The cleaning rules of 16.3 already avoid all of these, so a wrong assumption only removes features we do not use. |
+| R2 | The series runs at base size 720x1280 (White Span: 960x540, landscape), stretch mode `canvas_items`, aspect `expand`. A base unit is drawn at about 1.6 to 2.3 device pixels on current phones, tablets and desktops (iPhone 1290x2796: 1.8; iPad 2048x2732: 2.1; 4K desktop: 1.7). | Textures imported at 3x (16.3) stay sharp up to a factor 3; beyond that they get slightly soft, never blocky (mipmaps). |
+| R3 | The four older games (Shift, Tally, Drift, Sum) extend `WhiteDayScreen`; the ten newer kit games (Flag, Flip, Flock, Frost, Marble, Press, Sheep, Span, Swing, Weight) build their own screen from `WhiteTheme`/`WhiteUi`; family B (White Cap, White Lie, White Glove) has no kit and its own `UiTheme`, settings screen and profile. | A game that differs follows the variant of 16.2 that matches its screen. |
+| R4 | `tools/ios_icons.gd` (and `tools/android_icons.gd` where present) render the app icons from `res://icon.svg` with `Image.load_svg_from_string`, scale `n / 128.0`, so `icon.svg` has a 128x128 viewBox. | The developer checks the base size in the tool and uses that viewBox instead. |
+| R5 | The promo sites live in `$STEEF_GIT/pulse/apps/<game>-site/public/icon.svg`, a copy of the game icon. | 16.7: the copy is one separate change in pulse, not part of the game work. |
+
+### 16.2 Layers and what stays untouched (ADR 0010 D2)
+
+The art layer lives only in the view and UI code of a game (`ui/` or `view/`). These never change: `sim/`, `data/`,
+`tools/build_puzzles.gd` and every other generator or solver file, the rules, the records, the saved progress format,
+the share line. Check: `git diff <start>..HEAD --stat -- sim data` is empty at the end (`<start>` = the commit the
+branch started from).
+
+From back to front a screen has four layers:
+
+1. **Backdrop** (`ArtBackdrop`, a `Control`, full rect, `mouse_filter = MOUSE_FILTER_IGNORE`): sky, landscape, table,
+   wall. Large flat or gradient areas are drawn with code (16.3); motifs (trees, moon, cup, lanterns) are textures.
+   It never receives input and never shows anything that looks like a piece.
+2. **Screen UI**: the existing labels and buttons, restyled (colours, font sizes, button style boxes from the theme
+   palette); layout, order and texts stay as they are.
+3. **Frame and board surface**, drawn by the board view before the pieces: the frame (wooden edge, window, snow bank)
+   around the board rect, the sunken board surface inside it.
+4. **Pieces and marks**, drawn by the board view as now, with depth (16.4).
+
+Where it goes per screen type:
+
+- `WhiteDayScreen` games (Shift, Tally, Drift, Sum): the screen is built in `_ready` before any game code runs, so the
+  game hooks in through `_extra_buttons()` (called once during the build, after every label, the view and the four
+  standard buttons exist; design 5.12 already lets a game connect there). `_extra_buttons()` calls `_art_setup()`,
+  which calls `Art.init(_debug)` (16.8; `_debug` is parsed before the build), creates `ArtBackdrop`, adds it as a child of the screen and moves it to index 1 (index 0 is the kit's
+  background `ColorRect`, which stays and is covered), then calls `_art_apply()`. `_art_apply()` restyles title,
+  subtitle, tabs, counter, par and clock labels, message and every button, and is called again after a theme change.
+  The game's own extra buttons are returned as before.
+- Own-screen kit games: `ArtBackdrop` is added in the game's build right after its background `ColorRect`; the same
+  `_art_apply()` restyles the game's own labels and buttons.
+- Family B (Lie, Glove): the backdrop and frame go into the existing view scene (`view/`), below the play field and
+  above the clear colour; the HUD keeps using `UiTheme`, whose colours come from the active theme.
+
+The board stays easy to hit:
+
+- Where a move starts with a tap or a drag on one cell (cell moves, taps on a piece), the board is drawn straight from
+  above: every cell is an axis-aligned square of the existing layout, and hit-testing (`WhiteTileView.cell_at` or the
+  game's own) is not changed. Thickness and shadow (16.4) are drawn inside the same cell rect; a shadow may spill at
+  most 6 % of a cell beyond it; the visible top face of a piece covers at least 70 % of the cell.
+- Perspective, three-quarter views and slanted boards are for the backdrop and the frame only. A game whose input
+  does not point at cells (board swipes, tilt, a single button) may draw the board itself in slight perspective
+  (White Marble's Kantelbord), as long as the input code is not changed.
+- `WhiteTileView` games: increase `fit` (board margin in cells) so the frame fits inside the view, set
+  `board_color` and `grid_color` to transparent when the art draws the board surface, and override `_draw()` to draw
+  frame and surface first and then call `super()`. The frame rect is computed with the same static
+  `layout(size, grid_w, grid_h, fit)` the base class uses, so frame and cells always agree.
+- Decor never overlaps the board rect. Frame elements (a lantern on the rim, grass over the lower edge) may overlap
+  the outer rim, never a cell. Backdrop and frame never take input, so the board's input is the same as before.
+
+### 16.3 From design SVG to Godot assets (ADR 0010 D1)
+
+**Source.** The design pages contain hand-written SVG: `<defs>` with gradients and groups per element, `<use>`
+references, filters for shadows, and a phone mock-up in 360x720 coordinates. The developer cuts each element out
+into its own standalone file. No design page is loaded by the game.
+
+**Folder layout** (per game; `<theme>` is a lower-case id with underscores, for example `snow_valley`):
+
+```
+art/
+  <theme>/
+    piece_<name>.svg      pieces and their variants (piece_stone_1 .. piece_stone_9, piece_flag_white, ...)
+    deco_<name>.svg       backdrop motifs (deco_moon, deco_tree, deco_cup)
+    frame_<name>.svg      frame parts that are not simple shapes (frame_corner, frame_lantern)
+  shared/                 elements that are the same in every theme of the game (optional)
+icon.svg                  app icon (repository root, as now)
+```
+
+A game with one theme still uses `art/<theme>/`. Names match `[a-z0-9_]+`. Every SVG has its `.import` file
+committed (Godot writes it on import; `.godot/` stays ignored).
+
+**Cleaning rules** for every file under `art/` and for `icon.svg` (the asset test of 16.9 checks the marked ones):
+
+1. One element per file, `viewBox="0 0 W H"` with `width` and `height` equal to W and H, where W x H is the size in
+   base units at which the element is drawn in the reference layout (720x1280; Span 960x540). The design's phone
+   mock-up is 360 wide, so a design size is normally doubled. Pieces: the size of one cell at the reference layout
+   (round to whole units).
+2. No `<filter>`, no `filter=` attribute (checked). Shadows and glows are drawn with code (16.4) or, for a glow that
+   belongs to the motif (lantern halo), as a radial gradient to transparent inside the file.
+3. No `<use>`, `xlink:href` or `href` (checked): resolve every reference by copying the shapes in.
+4. No `<text>` (checked) and no `<style>` or `class=` (checked): texts stay Godot labels; styles become attributes.
+5. No `<image>` and no external references (checked).
+6. Gradients inside the file's own `<defs>`, with ids unique within the file. `gradientUnits` as in the design.
+7. No hidden or zero-opacity shapes, no editor metadata; numbers with at most two decimals.
+8. Colours exactly as in the design palette; the palette also goes into the theme's colour table (16.8).
+
+**Import settings** (in each `.import` file; set once per folder in the import dock or by hand):
+
+| Asset | `svg/scale` | `mipmaps/generate` | Note |
+|---|---|---|---|
+| `piece_*`, `deco_*` and `frame_*` up to 256 base units on the long side | 3.0 | true | sharp up to factor 3 (R2) |
+| larger `deco_*` and `frame_*` | 2.0 | true | |
+| `icon.svg` | 1.0 | false | only used by the icon tools and the editor |
+
+`compress/mode` stays 0 (lossless). The longest edge of an imported texture is at most 2048 px; an element that would
+be larger is split or drawn with code. Every `CanvasItem` that draws art textures has `texture_filter =
+TEXTURE_FILTER_LINEAR_WITH_MIPMAPS` (set on `ArtBackdrop` and the board view; children inherit).
+
+**What is code, not a file.** Drawn with Godot drawing calls, with colours from the theme table:
+
+- full-screen backgrounds and sky gradients (`GradientTexture2D` stretched over the rect, or `draw_polygon` with
+  vertex colours), water, grass and table planes;
+- the board surface and simple frames (`StyleBoxFlat` with corner radius, border and `shadow_size`/`shadow_offset`, or
+  nested rounded rects);
+- shadows, thickness and gloss (16.4);
+- grids, highlights, selection marks;
+- pieces that are only circles, rounded rects and a few lines (for example a coin, a disc, a pip), when that is less
+  work than a file. Count pips (16.6) may be drawn with code in the patterns of the design.
+
+Budget per theme: at most 40 SVG files, and the exported web `.pck` grows by at most 6 MB per theme. The developer
+exports the web build before and after (`du -h` of the `.pck`) and reports both sizes; over budget means lowering
+`svg/scale` to 2.0 for the largest decor first.
+
+### 16.4 Depth: shadow, thickness, gloss
+
+All three are drawn in code, in the board view or backdrop, from a few theme values (16.8), so every piece type gets
+them for free and a theme can tune them:
+
+- **Shadow**: a rounded rect (or ellipse for round pieces) of the piece outline in `shadow` colour (theme, alpha
+  0.25 to 0.45), offset `(0, 0.05 * cell)`, drawn before the piece. A soft edge comes from `StyleBoxFlat.shadow_size`
+  (pieces drawn as style boxes) or from drawing the outline twice, the second one 3 % larger at half alpha. No blur
+  shader.
+- **Thickness**: the piece's side face, a rect of `0.06 * cell` under the top face in `side` colour (theme, darker
+  than the top). The top face moves up by the same amount, so the piece as a whole still fits the cell (16.2). Board
+  and frame get thickness the same way (a darker band below and to the right).
+- **Gloss**: a thin light line or crescent along the top-left of the top face (`gloss` colour, alpha 0.5 to 0.75), as
+  in the designs; inside piece SVGs it is part of the file.
+- **Lifted state** (selected, about to vanish): the shadow offset doubles and the piece moves up by `0.04 * cell`; no
+  change of hit area.
+- Pieces that animate (`WhiteTileView` vanish and scale) draw shadow, side and top with the same scale and alpha.
+
+### 16.5 Themes and the options panel (ADR 0010 D3)
+
+A theme is a complete skin: palette, asset folder, frame and backdrop. Every game has a list of themes; the first one
+is the default. White Flag has `snow_valley` (Sneeuwdal, default) and `borderland` (Grensland); White Glove has
+`golden_hour` (Gouden uur, default) and `evening_round` (Avondronde). Every other game has one theme, named after its
+design.
+
+**Choice and storage (kit games).** The kit has no settings screen; the language and mode toggles in the top row are
+the series' settings so far. A game that has something to choose (more than one theme, or counts instead of numbers,
+16.6) adds one button `t("options")` ("Opties" / "Options") to its top row, after the language button. It opens an
+options panel (`ArtOptions`, 16.8): a centred `PanelContainer` over the screen with one `WhiteUi.button` per option
+and a close button:
+
+- `t("theme") % <theme name>` ("Thema: Sneeuwdal" / "Theme: Snow valley"): each tap selects the next theme in the
+  list, wrapping round; only when the game has two or more themes.
+- `t("numbers_on")` / `t("numbers_off")` ("Cijfers: aan" / "Cijfers: uit", "Numbers: on" / "Numbers: off"): only when
+  the game shows counts instead of numerals.
+- `t("close")` ("Sluiten" / "Close"). Escape also closes.
+
+While the panel is open, a full-rect dimmer behind it (`ColorRect`, black at alpha 0.4, `MOUSE_FILTER_STOP`) blocks
+pointer input to the board, and the panel's first button grabs focus, so key presses go to the panel and not to the
+board. In `WhiteDayScreen` games the options button is added in `_art_setup()` with
+`lang_btn.get_parent().add_child(...)`; own-screen games add it next to their language button.
+
+A choice applies at once (backdrop rebuilt, `_art_apply()`, board view `queue_redraw()`) and is written to
+`user://settings.json`:
+
+```json
+{"theme": "snow_valley", "numbers": false}
+```
+
+`ArtSettings.read()` returns the defaults (first theme, `numbers` false) when the file is missing, not valid JSON, not
+an object, or a value has the wrong type or names an unknown theme; unknown keys are kept on write. The progress file is
+not used for this (ADR 0010 D3). With `--shot` the file is neither read nor written. Debug arguments for screenshots:
+`--theme=<id>` and `--numbers` (bare, means on); an unknown theme id falls back to the default.
+
+**Family B.** White Glove keeps its own settings screen (`ui/settings_screen.gd`) and stores the theme in the
+profile next to the controls choice: `profile.settings.theme`, read the same way as `controls` in
+`view/controls.gd` (debug argument first, then the profile, then the default). The settings screen gets one row with
+the theme name that cycles on tap, labelled through its i18n files. White Lie has one theme and no new setting.
+White Cap is not changed. Family B does not use the kit and gets no kit code; it copies the patterns of this section.
+
+### 16.6 Counts instead of numerals; accessibility (ADR 0010 D4)
+
+Where the chosen design shows a value as a number of things (pips, tulips, lanterns, stars, fruit), the piece shows
+that number of things and no numeral:
+
+- Fixed patterns per value, as in the design (dice-like for 1 to 6; for larger values two rows or the design's own
+  layout). The same value always gives the same pattern; patterns are generated in code from a table
+  `{value: [Vector2 positions in cell units]}` or are one SVG per value.
+- When values also have their own colour (White Drift: one light colour per count), the count stays the primary cue:
+  colour is never the only difference (colour-blind players). Two states that differ only in colour (selected and
+  not, own and other) also differ in shape, outline or lift.
+- **Numbers option**: every game that replaced numerals gets the `numbers` option (16.5). When on, each piece also
+  shows its value as a numeral in a badge at the bottom-right of the top face (circle of `0.36 * cell`, `badge`
+  background and `badge_text` colour from the theme, font size `0.26 * cell`, bold). Off by default. It is for
+  players who read numbers faster than patterns, larger values, small screens and dyscalculia.
+- Contrast: text on its background at least 4.5:1; pieces against the board surface and the count marks against the
+  piece face at least 3:1 (WCAG 2.2, 1.4.3 and 1.4.11). The developer checks the theme palette pairs once with any
+  contrast calculator and notes the ratios in the game's design (one line per pair); a pair below the limit gets a
+  darker outline or a different shade, as close to the design as possible.
+- Size: buttons keep at least `WhiteTheme.BUTTON_HEIGHT` and font sizes at least those of `WhiteTheme`; the board
+  keeps the cell size of the existing layout (the frame comes out of `fit`, not out of the cells) so pieces do not
+  shrink by more than 15 % at 720x1280.
+- Motion: ambient decor animation (smoke, snow, fireflies, water) is optional (16.10), slow, small, and off under
+  `--shot` so screenshots stay deterministic (A12).
+- Texts that the design shows as pictures (White Lie's HUD) stay texts in this round.
+
+### 16.7 App icons and promo site (ADR 0010 D5)
+
+One source per game: `icon.svg` at the repository root, made from the design's icon (`ic-*` group or the icon block of
+the chosen section), cleaned by the rules of 16.3, with `viewBox="0 0 128 128"` (R4; wrap the 1024 design in
+`<g transform="scale(0.125)">` and resolve it), opaque over the full square (App Store rejects alpha), no rounded
+corners (the platforms mask). Shadows that the design draws with a filter become plain shapes. The default theme
+decides the icon.
+
+The developer regenerates the platform icons with the game's own tools (`tools/ios_icons.gd`, `tools/android_icons.gd`
+where present; family B as in its design) and commits the results the way the game already does. A game without an
+icon tool only replaces `icon.svg` and names it in the report.
+
+The promo site copies `icon.svg` to `$STEEF_GIT/pulse/apps/<game>-site/public/icon.svg`. That is done in pulse, in
+one change for all games, after the games are merged; the game developer does not touch pulse. Screenshots for the
+promo site come from the game's `tools/shots.txt` output.
+
+### 16.8 Per-game helper (`ui/art/`, ADR 0010 D6)
+
+Each kit game adds three scripts in `ui/art/` (family B: `view/art/`), with exactly these names and interfaces, so
+the code can move to the kit later by renaming (16.11). No `class_name` collides with the kit (`WhiteArt...` is
+reserved for the kit).
+
+`ui/art/art.gd`, `class_name Art extends RefCounted`, static only:
+
+```gdscript
+const THEMES := {             # first key is the default
+	"snow_valley": {"name": {"nl": "Sneeuwdal", "en": "Snow valley"},
+		"colors": {"bg_top": Color("..."), "bg_bottom": Color("..."), "board": Color("..."), "frame": Color("..."),
+			"shadow": Color(0, 0, 0, 0.35), "side": Color("..."), "gloss": Color(1, 1, 1, 0.6),
+			"text": Color("..."), "dim": Color("..."), "accent": Color("..."),
+			"button": Color("..."), "button_pressed": Color("..."), "button_text": Color("..."),
+			"badge": Color("..."), "badge_text": Color("...")},
+		"assets": ["piece_flag_white", "deco_mill", ...]},   # file names without .svg, checked by the test
+}
+static var theme := ""        # active theme id; "" until init
+static var numbers := false   # numbers option
+static var still := false     # true under --shot: no ambient animation
+static func init(debug: Dictionary) -> void      # settings file (unless debug.shot), then --theme and --numbers
+static func ids() -> PackedStringArray            # THEMES keys in order
+static func color(key: String) -> Color          # colour of the active theme; push_error and magenta when missing
+static func tex(name: String) -> Texture2D       # load("res://art/<theme>/<name>.svg"), else art/shared/, cached
+static func theme_name(id: String) -> String     # name in WhiteText.lang, falls back to "en"
+static func set_theme(id: String) -> void        # unknown id is ignored; writes settings unless still
+static func set_numbers(on: bool) -> void
+static func draw_depth(ci: CanvasItem, rect: Rect2, radius: float, cell: float, lifted: bool) -> Rect2
+	# draws shadow and side face for a rounded piece in rect (16.4); returns the top-face rect to draw on
+static func draw_badge(ci: CanvasItem, rect: Rect2, value: int, cell: float) -> void   # numbers option (16.6)
+static func style_button(b: Button) -> void      # style boxes and font colours from the active theme
+static func style_label(l: Label, key: String) -> void   # font colour from color(key)
+```
+
+`ui/art/art_settings.gd` (`class_name ArtSettings`): `const PATH := "user://settings.json"`, `static func
+read() -> Dictionary`, `static func write(data: Dictionary) -> bool`, `static func sanitize(data: Variant) ->
+Dictionary`, with the rules of 16.5.
+
+`ui/art/art_options.gd` (`class_name ArtOptions extends PanelContainer`): the options panel of 16.5; signal
+`changed()`; the screen connects it to `_art_apply()` and the board view's `queue_redraw()`.
+
+Backdrop: `ui/art/backdrop.gd` (`class_name ArtBackdrop extends Control`), `_draw()` draws the active theme's
+background with code and places the `deco_*` textures at positions given in base units relative to the viewport
+(anchored to top, bottom or the board rect as the design shows). It redraws on `resized` and after a theme change.
+Optional ambient animation runs in `_process` only when `not Art.still`.
+
+New text keys (in the game's own table, NL / EN): `options` (Opties / Options), `theme` (Thema: %s / Theme: %s),
+`numbers_on` (Cijfers: aan / Numbers: on), `numbers_off` (Cijfers: uit / Numbers: off), `close` (Sluiten / Close).
+Only the keys a game uses.
+
+### 16.9 Screenshots and tests (ADR 0010 D7)
+
+Tests:
+
+- All existing tests stay green, unchanged, with the same check count or more; the CI `--min-checks` threshold is
+  raised to the new count when checks are added.
+- New suite `tests/test_art.gd` in the game's test style:
+  - per theme, per name in `assets`: `res://art/<theme>/<name>.svg` (or `art/shared/`) exists, `load()` gives a
+    `Texture2D` with width and height above 0 and at most 2048;
+  - per SVG under `art/` and `icon.svg`: the text contains none of `<filter`, `filter=`, `<use`, `href=`, `<text`,
+    `<style`, `class=`, `<image`;
+  - `icon.svg` has `viewBox="0 0 128 128"` (or the base size of the icon tool, R4);
+  - every theme has every colour key of the default theme;
+  - `ArtSettings.sanitize`: missing, `"x"`, `[]`, `{"theme": 3}`, `{"theme": "nope"}` give the defaults;
+    `{"theme": <second id>, "numbers": true, "k": 1}` keeps all three; a write and read round-trips (test file name
+    under `user://` with the prefix `<game>_test_`, deleted afterwards, never `settings.json` itself);
+  - `Art.init({"theme": "<second id>", "shot": "x"})` selects that theme without touching the file; an unknown id
+    gives the default;
+  - one screen-level check: after building the screen, `ArtBackdrop` exists and is behind the board view.
+- `git diff <start>..HEAD --stat -- sim data` is empty.
+
+Screenshots (`tools/shots.txt`, design 14.5; the developer looks at every PNG):
+
+```
+day 720x1280 --practice --level=0
+mid-en 720x1280 --practice --level=1 --lang=en
+numbers 720x1280 --practice --level=1 --numbers
+theme2 720x1280 --practice --level=0 --theme=<second id>
+small 640x1136 --practice --level=2
+desktop 1280x720 --practice --level=1
+```
+
+`numbers` only when the game has the option, `theme2` only with two themes (one line per extra theme); a game that
+has a solved or "best" debug argument adds one solved scenario. White Span uses `960x540` and `1600x900` and a
+portrait `540x960` instead of `720x1280` and `640x1136`. Games whose arguments differ (no `--practice`) use their own
+equivalent.
+
+A game without a `--shot` mode yet (the own-screen games) adds the minimal one: parse `OS.get_cmdline_user_args()`
+into a dictionary (`--name=value`, bare `--name` is `"1"`); with `shot`: set `Art.still`, read and write nothing,
+apply `--level`, `--lang`, `--theme`, `--numbers` and the game's own scenario arguments, wait 1.5 s and one drawn
+frame, save the viewport as PNG to the given path, quit. Clocks show the frozen value as in 14.2 where the game has a
+clock.
+
+Run: `addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots` (needs `xvfb-run`; kit 0.3.0 or later). The
+developer opens the PNGs and compares them with the design section: same palette, frame and backdrop recognisable,
+board readable, nothing overlaps the board, buttons readable. Before/after numbers are not needed: every shot changes
+by design.
+
+### 16.10 Work order and checklist per game
+
+About 60 turns per game. Each step is one or more commits; tests green after each.
+
+| # | Step | Turns |
+|---|---|---|
+| 1 | Read the ticket's "Per spel" lines, the chosen design section, this section. Note the start commit. Run the tests and the current shots once (baseline). | 4 |
+| 2 | Theme table in `art.gd` from the design palette; `ArtSettings`; `Art.init` wired into the screen start; `--shot` mode when missing. | 8 |
+| 3 | Cut and clean the piece SVGs (16.3), import, draw the pieces with depth (16.4) and counts (16.6) in the board view. Shots. | 14 |
+| 4 | Board surface and frame in the board view; `fit`; shots at 720x1280 and small. | 8 |
+| 5 | Backdrop: background with code, 2 to 6 `deco_*` motifs. Restyle labels and buttons (`_art_apply`). Shots. | 10 |
+| 6 | Options button and panel when the game needs one (second theme assets: as step 3 to 5 for that theme, Flag and Glove only; budget plus 15 turns). | 4 |
+| 7 | `icon.svg` from the design, regenerate platform icons. | 3 |
+| 8 | `tests/test_art.gd`, CI threshold, `tools/shots.txt`, final shots looked at; `git diff --stat -- sim data` empty; web export size before/after. | 6 |
+| 9 | Game docs: one short section in the game's `docs/design.md` (themes, assets, options, contrast pairs), glossary terms when new. Report. | 3 |
+
+Checklist (all must be true before the report):
+
+- [ ] `sim/`, `data/` and generator tools unchanged (`git diff --stat` empty).
+- [ ] Every element of the chosen section that the ticket lists is present: pieces, board, frame, backdrop, icon.
+- [ ] Hit-testing unchanged; tapping and swiping work at 720x1280, small and desktop (play one practice level by hand
+      or with `--keys`).
+- [ ] No SVG breaks a cleaning rule (asset test green); every imported texture at most 2048 px.
+- [ ] Counts replace numerals where the design does; numbers option works and is off by default.
+- [ ] Two themes (Flag, Glove): both selectable, choice survives a restart, first one is the default.
+- [ ] Contrast pairs noted and at least 4.5:1 (text) and 3:1 (pieces, marks).
+- [ ] `tools/shots.txt` updated, every shot looked at.
+- [ ] Tests green, check count not lower, CI threshold updated.
+- [ ] Web export size before and after in the report.
+
+What may be left out when 60 turns are not enough, in this order (name it in the report as follow-up):
+
+1. Ambient animation (smoke, snow, fireflies, rippling water, swaying board).
+2. Secondary decor motifs beyond the two most characteristic ones.
+3. Restyled tabs and secondary buttons (keep kit style, but in theme colours).
+4. Lifted state animation (keep the static lifted look).
+5. Platform icon regeneration (keep `icon.svg` replaced; regenerate in the release work).
+
+Never left out: pieces, board surface, frame, the default theme's backdrop colours, the numbers option where counts
+replace numerals, the second theme for Flag and Glove (its decor may be reduced), the tests.
+
+### 16.11 Later: what moves into the kit (0.5.0, not now)
+
+When at least three games have the helper, the kit takes it over in one release, without changing behaviour:
+
+- `ui/art/art_settings.gd` becomes `WhiteSettings` (`core/settings.gd`, same file and rules).
+- `Art.draw_depth`, `Art.draw_badge`, `Art.style_button`, `Art.style_label` become statics of `WhiteArt`
+  (`ui/art.gd`), taking the colour table as a parameter; the theme table stays in the game.
+- `ArtOptions` becomes `WhiteOptionsPanel` (`ui/options_panel.gd`).
+- `WhiteDayScreen` gets a member `backdrop: Control` (null by default) and a hook `_make_backdrop() -> Control`
+  [null], called in `_build()` right after the background; and a hook `_style_screen() -> void` [no-op], called at the
+  end of `_build()` and after a theme change. Games then move `_art_setup()` out of `_extra_buttons()`.
+- `WhiteTileView` gets a hook `_draw_board(rect: Rect2, cell: float) -> void` [the current rim and grid], called where
+  `_draw()` now draws the rim, so games stop overriding `_draw()`.
+
+Migration per game: rename the helper calls, remove the game's copies; screenshots `before-after` all `same`. Until
+then nothing in the kit changes, and the games do not wait for it.
+
+### 16.12 Acceptance
+
+Per game (the tester checks these; the per-game elements are in the ticket):
+
+- All checklist items of 16.10.
+- The screenshots show the chosen design's palette, pieces, frame and backdrop; the board is drawn from above where
+  input points at cells.
+- The asset test, the settings tests and all existing tests are green in CI.
+- White Flag and White Glove: switching the theme in the options panel (Glove: settings screen) changes the whole
+  screen at once and is kept after a restart; with a damaged `user://settings.json` the game starts with the default
+  theme.
+- With the numbers option on, every piece shows its value as a numeral; off, none does.
+- `git diff --stat <start>..HEAD -- sim data` is empty.

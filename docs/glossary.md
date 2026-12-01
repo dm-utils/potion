@@ -7,13 +7,18 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 |---|---|
 | Addon root | The repository root of White Kit, installed in a game at `res://addons/white_kit/`. |
 | App id | The Android package name of a game, `com.st33f.white<name>` without a hyphen (`com.st33f.whitecap`). Never changes, so installed apps keep updating (ADR 0008). |
+| Art layer | Everything a game draws for its chosen illustrated design (backdrop, restyled UI, frame, board surface, pieces with depth), only in view and UI code; simulation and data are untouched (design 16, ADR 0010). |
+| Asset cleaning rules | The rules a standalone SVG under `art/` and `icon.svg` follow: one element, viewBox in base units, no filter, `use`, text, CSS or image (design 16.3). |
 | Attempt (`WhiteAttempt`) | One player's go at one puzzle: current state, undo history, record, counts. |
+| Backdrop (`ArtBackdrop`) | The world around the board (sky, landscape, table), the back layer of the art layer; never takes input (design 16.2). |
+| Base unit | One unit of the game's base viewport (720x1280, Span 960x540); art files are sized in base units and imported at 3x (design 16.3). |
 | Bad range | Arguments of `WhiteRng.range_int` with no valid result: `from > to`, a span that overflows int64, or more than 2^32 values. Gives a `push_error` and returns `from` without drawing (ADR 0006). |
 | Before/after comparison | Screenshots of a game made under an old and a new kit version from the same scenario file and compared pixel by pixel (`tools/shots.sh before-after`, kit 0.3.0). |
 | Board swipe | Input mode of `WhiteTileView` (`BOARD_SWIPES`): a swipe anywhere in the view or an arrow key gives a direction; the game turns it into a move (White Drift's tilt). |
 | Cell move | Input mode of `WhiteTileView` (`CELL_MOVES`): a gesture on one tile towards a direction (swipe, tap-tap or keyboard grab); the game turns it into a move (White Tally's and White Sum's swap or slide). |
 | Child process test | A kit test that starts a second Godot process (`OS.execute`) to check real exit codes and output, for the precompute tool, the test runner and the screenshot comparison. |
 | Count | The score of an attempt as shown and shared: `moves_made` in every-move mode, the line length in final-only mode (`count()`). |
+| Count art | A piece that shows its value as a number of things (pips, tulips, lanterns) in a fixed pattern instead of a numeral (design 16.6). Not the same as Count, the score. |
 | Count label | The counter text on the screen: text key `count`, or the optional key `count_final` in final-only mode when the game defines it. |
 | Count mode (`CountMode`) | How an attempt is scored: `EVERY_MOVE` or `FINAL_ONLY`. Fixed when the attempt is created. |
 | Daily set | The puzzles (one per level) of one Dutch calendar day, the same for everyone. |
@@ -26,6 +31,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Final solution only (`FINAL_ONLY`) | Count mode in which only the moves from the start position to the current state count; undo gives a move back, restart resets to zero. White Tally practice. |
 | First day | The date of puzzle #1 of a game; parameter of the puzzle number. |
 | FNV-1a | The 64-bit hash that turns a seed text into a seed (`WhiteSeed.fnv1a64`). |
+| Frame | The edge drawn around the board (wooden edge, window, snow bank) by the board view, outside the cells (design 16.2). |
 | Frozen shot clock | In debug screenshot mode (`--shot`) the screen shows the stored time without the running part, so screenshots do not depend on machine speed (kit 0.3.0). |
 | Game alias | An old game id that the platform (Pulse) still accepts and maps to the current one (`GAME_ALIASES`, `whitecap` -> `white-cap`); removed once all installed builds use the new id (ADR 0008). |
 | Game id | The repository name of a game, lowercase `white-<name>` (`white-cap`, `white-lie`, `white-glove`, `white-shift`, `white-tally`, `white-sum`, `white-drift`, `white-maze`); first part of a puzzle game's seed texts and the id of a game on the platform (ADR 0008). |
@@ -41,7 +47,9 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Move token | The fixed-width text of one move in a record, defined by the game (`encode_move`, `decode_move`, `move_len`). |
 | Moves made | The number of effective moves in the whole attempt (`moves_made`). |
 | Nudge | Feedback of `WhiteTileView` for an ignored board swipe: the whole board shifts a few pixels towards the direction and back. |
+| Numbers option (`numbers`) | Player option, off by default: pieces with count art also show their value as a numeral badge (design 16.6). |
 | Old address | A host name from before ADR 0008 (`play.whitecap.steefbeest.nl`, `whitecap.steefbeest.nl`, ...); answered permanently with a 301 to the new address by the redirect Worker in Pulse. |
+| Options panel (`ArtOptions`) | Small panel opened from the top row with the theme and numbers options; only in games that have something to choose (design 16.5). |
 | Par | The reference score of a puzzle (the minimum number of moves where the game can compute it). |
 | Phase | One part of a `WhiteTileView` animation built from a view step: tiles moving together, or tiles vanishing. |
 | Pinned version | The kit tag a game's submodule points at; the game's CI checks it. |
@@ -66,6 +74,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Rules (`WhiteRules`) | The interface a game implements: start state, apply a move, solved check, move token codec. |
 | Safe area (`WhiteSafeArea`) | The part of the screen not covered by notches or rounded corners; from kit 0.3.0 added to the screen margins when `_use_safe_area()` is true (debug override `--safe=l,t,r,b`). |
 | Scenario file (`tools/shots.txt`) | A game's list of debug screenshots: name, window size and arguments per line; read by CI and by the before/after comparison. |
+| Settings file | `user://settings.json`: the player's theme and numbers option; separate from the progress file (design 16.5, ADR 0010 D3). |
 | Script error | A GDScript runtime or parse error (for example a call on `null`); a runtime error aborts the current function. Counted as a failed check by the test runner from kit 0.2.0 (ADR 0005); `push_error` is not a script error. |
 | Seed | The 64-bit integer that initialises `WhiteRng`. |
 | Seed text | The text hashed into a seed: `<game id>\|<date>\|<level>` for daily puzzles, `<game id>-practice\|<index>\|<level>` for practice sets. |
@@ -74,6 +83,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Solve moment (`solved_at`) | Unix time in whole seconds (UTC, device clock) of the move that solved a daily level; written once, absent while unsolved and for solves from format 1. Never used to rank (ADR 0009 D2). |
 | Static cell | A non-empty cell of `WhiteTileView` that is not a tile (for example White Drift's block): drawn by `_draw_static`, never moves or vanishes. |
 | Technical name | Any name used by tools rather than players: repository, local folder, game id, design folder, host name, Pulse app folder, worker name part, workflow file. Always lowercase `white-<name>` (ADR 0008). |
+| Theme | A complete skin of a game: palette, asset folder `art/<theme>/`, frame and backdrop. The first theme of a game is the default (design 16.5). |
 | Tile view (`WhiteTileView`) | Kit 0.3.0 base class for the board view of a square-cell tile game: layout, tile registry with stable ids, animation from view steps, shake, nudge and input. The game draws its tiles through hooks. |
 | Undo | Back to the state before the last move of the current line; recorded as `z`. |
 | Valid date | Text of exactly the form `YYYY-MM-DD` that is a real calendar date in 1970 or later (`WhiteDaily.is_date`, internally `_valid`); checked without calling `Time`. |
