@@ -1007,7 +1007,8 @@ When a game updates the kit, it takes the kit threshold from the template of the
   one section per version.
 - A release tag is set on the commit that is merged to `main`. Exception: `v0.1.0` and `v0.2.0` were tagged on
   `develop` before a pull request to `main` (`v0.1.0` so White Shift could be migrated, `v0.2.0` so White Shift and
-  White Tally could update without waiting for the first merge to `main`). The pull request that brings them to `main`
+  White Tally could update without waiting for the first merge to `main`); `v0.5.0` the same way, so 14 games can
+  update within #118 (16.11). The pull request that brings them to `main`
   must be a merge (not a squash or rebase), so the tagged commits become part of `main`. Tags are never moved or
   deleted once a game pins them.
 - MAJOR: a breaking change to a public API, the record grammar, the progress format, or the output of `WhiteSeed` or
@@ -1786,6 +1787,10 @@ and section, special cases) are in the board ticket under "Per spel".
 The work is done per game, by one developer per game, in parallel. Nothing in this section needs a kit release first:
 every game builds a small helper of its own with a fixed interface (16.8) that moves into the kit later (16.11).
 
+Follow-up #118 (ADR 0011): the real app icons (16.7), the boot colour (16.13), explanatory texts (16.14), the former
+optional items as required work (16.15), kit 0.5.0 with the shared helpers (16.11), local checks (16.16), work order
+and acceptance (16.17), and the inventory of what else moves into the kit later (16.18).
+
 ### 16.1 Scope and assumptions
 
 In scope per game: pieces (tiles, stones, markers), board surface, frame around the board, backdrop (the world around
@@ -1959,11 +1964,14 @@ A choice applies at once (backdrop rebuilt, `_art_apply()`, board view `queue_re
 `user://settings.json`:
 
 ```json
-{"theme": "snow_valley", "numbers": false}
+{"theme": "snow_valley", "numbers": false, "motion": true}
 ```
 
-`ArtSettings.read()` returns the defaults (first theme, `numbers` false) when the file is missing, not valid JSON, not
-an object, or a value has the wrong type or names an unknown theme; unknown keys are kept on write. The progress file is
+`ArtSettings.read()` (from kit 0.5.0 `WhiteSettings.read`, 16.11) returns the defaults (first theme, `numbers` false,
+`motion` true) when the file is missing, not valid JSON, not an object, or a value has the wrong type or names an
+unknown theme; unknown keys are kept on write. `motion` (ADR 0011 D5, 16.15) switches ambient animation; the options
+panel shows `t("motion_on")` / `t("motion_off")` ("Beweging: aan" / "Beweging: uit", "Motion: on" / "Motion: off")
+only in games with ambient animation; debug argument `--no-motion` turns it off for the session without writing. The progress file is
 not used for this (ADR 0010 D3). With `--shot` the file is neither read nor written. Debug arguments for screenshots:
 `--theme=<id>` and `--numbers` (bare, means on); an unknown theme id falls back to the default.
 
@@ -1999,21 +2007,70 @@ that number of things and no numeral:
   `--shot` so screenshots stay deterministic (A12).
 - Texts that the design shows as pictures (White Lie's HUD) stay texts in this round.
 
-### 16.7 App icons and promo site (ADR 0010 D5)
+### 16.7 App icons and promo site (ADR 0010 D5, ADR 0011 D1)
 
 One source per game: `icon.svg` at the repository root, made from the design's icon (`ic-*` group or the icon block of
 the chosen section), cleaned by the rules of 16.3, with `viewBox="0 0 128 128"` (R4; wrap the 1024 design in
 `<g transform="scale(0.125)">` and resolve it), opaque over the full square (App Store rejects alpha), no rounded
 corners (the platforms mask). Shadows that the design draws with a filter become plain shapes. The default theme
-decides the icon.
+decides the icon (White Flag: `snow_valley`, White Glove: `golden_hour`; ADR 0011 D1).
 
-The developer regenerates the platform icons with the game's own tools (`tools/ios_icons.gd`, `tools/android_icons.gd`
-where present; family B as in its design) and commits the results the way the game already does. A game without an
-icon tool only replaces `icon.svg` and names it in the report.
+**Layers.** `icon.svg` has this structure (#118):
 
-The promo site copies `icon.svg` to `$STEEF_GIT/pulse/apps/<game>-site/public/icon.svg`. That is done in pulse, in
-one change for all games, after the games are merged; the game developer does not touch pulse. Screenshots for the
-promo site come from the game's `tools/shots.txt` output.
+```
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs>...</defs>                 optional; the first child when present; gradients of both layers
+...background shapes...          planes, sky, water, table: together opaque over the full square
+<!-- foreground -->              exactly once, on its own line; the only comment allowed (rule 7 of 16.3)
+...foreground shapes...          the motif that must stay visible when Android crops to a circle
+</svg>
+```
+
+The background layer is the file without the part between the marker and `</svg>`; the foreground layer is the file
+without the part between the end of `</defs>` (or of the `<svg ...>` tag when there are no defs) and the marker. The
+background layer alone renders opaque; the foreground layer alone has transparent pixels.
+
+**Swap (#118).** The cleaned candidate from #117 becomes the icon: `git rm icon.svg` and `git mv <candidate> icon.svg`,
+then `git rm` the candidate's `.import` (the root `icon.svg.import` with `svg/scale` 1.0 and no mipmaps is kept or
+restored). Candidates: `art/<theme>/icon_candidate.svg`; White Glove `art/icon_candidate.svg`; White Lie
+`assets/art/seal_barrel/icon_candidate.svg`. Add the marker and order the shapes into the two layers; colours and
+shapes stay as in the candidate. Tests and asset lists that named the candidate now name `icon.svg`.
+
+**Tools.** Kit games (from kit 0.5.0) keep their entry scripts and paths but delegate to `WhiteAppIcons` (16.11):
+
+- `tools/ios_icons.gd`: `SIZES`, `DIR`, `BLANK`, `BLANK_SIZE` and `_init` unchanged; `render(n)` returns
+  `WhiteAppIcons.render(svg, n)` (no fill colour; `const BG` is removed).
+- `tools/android_icons.gd` (Flag, Flip, Flock, Frost, Marble, Press, Sheep, Span, Swing, Weight): `MAIN` =
+  `render(192)`; `BACKGROUND` = `WhiteAppIcons.background(svg)` (background layer at 432); `FOREGROUND` =
+  `WhiteAppIcons.foreground(svg)` (foreground layer, largest even size whose drawn pixels stay 2 px inside the 264 px
+  safe circle, centred: the current algorithm). `logo_svg()` and the rect regex are removed.
+- Regenerate and commit: `godot --headless --path . -s res://tools/ios_icons.gd` (all `export/ios/icons/*.png` and
+  `export/ios/blank.png`) and, where present, `-s res://tools/android_icons.gd` (`export/android/icons/*.png`).
+- White Glove (no kit): the same logic in its own `tools/ios_icons.gd` (render without fill, layers by marker); its
+  Android build uses the project icon, so nothing else. White Lie: no icon tools; Web, Windows and Android use the
+  project icon; only the swap.
+
+**Icon tests (value kept, colour no longer pinned).** Through `WhitePlatformChecks` (16.11) in kit games, local
+code in Glove and Lie:
+
+| Old check | New check |
+|---|---|
+| every iOS icon is opaque RGB8 n x n with `#1B1F26` corners | every iOS icon of `SIZES` is opaque RGB8 n x n and byte-equal to `render(n)` |
+| icons 1024, 180, 120 up to date | covered by the line above |
+| (none) | `icon.svg` rendered at 128 and at 1024 has no pixel with alpha below 1 |
+| launch screen colour is `#1B1F26` | launch colour equals the boot colour (16.13) |
+| adaptive background opaque 432 and up to date | unchanged, against the background layer |
+| foreground leaves out the full-size bg rect | the marker occurs exactly once; the background layer renders opaque at 128; the foreground layer rendered at 128 has at least one pixel with alpha 0 |
+| foreground inside the safe circle; draws the logo (> 200 probes) | unchanged |
+
+The number of checks does not go down. Glove and Lie: `icon.svg` has the 128 viewBox, the marker once and renders
+opaque at 128 (in their art tests); Glove also the byte-equal check for 1024, 180 and 120.
+
+**Promo sites (pulse).** After the 16 games are merged to `develop`, one change in `$STEEF_GIT/pulse` on
+`feature/white-promo-icons`: copy each game's `icon.svg` byte-identical to `apps/<repo>-site/public/icon.svg` (repo
+names `white-drift` ... `white-weight`, 16 sites; `white-cap-site` and `white-maze-site` untouched). Nothing else on
+the sites changes in #118 (theme colour, screenshots and texts are a separate ticket if wanted). Checks: `cmp` of the
+16 pairs equal; `npm run check` and `npm test` green (pulse test lock). The game developers do not touch pulse.
 
 ### 16.8 Per-game helper (`ui/art/`, ADR 0010 D6)
 
@@ -2071,7 +2128,9 @@ Only the keys a game uses.
 Tests:
 
 - All existing tests stay green, unchanged, with the same check count or more; the CI `--min-checks` threshold is
-  raised to the new count when checks are added.
+  raised to the new count when checks are added. Exceptions (#118, ADR 0011): icon and launch colour checks change
+  as 16.7 and 16.13 say, a check that asserts an explanatory text literally follows the new text (16.14), and a
+  check of a 0.3.0-only progress behaviour follows the 0.4.0 changelog (16.11). Nothing else is edited.
 - New suite `tests/test_art.gd` in the game's test style:
   - per theme, per name in `assets`: `res://art/<theme>/<name>.svg` (or `art/shared/`) exists, `load()` gives a
     `Texture2D` with width and height above 0 and at most 2048;
@@ -2155,22 +2214,122 @@ What may be left out when 60 turns are not enough, in this order (name it in the
 Never left out: pieces, board surface, frame, the default theme's backdrop colours, the numbers option where counts
 replace numerals, the second theme for Flag and Glove (its decor may be reduced), the tests.
 
-### 16.11 Later: what moves into the kit (0.5.0, not now)
+#118 (Steef, 2026-12-01) makes the items it lists required: the animations of 16.15 A, the pictogram headers of
+16.15 B, platform icon regeneration (16.7) and the other points of 16.15. The list above stays the order for future
+art work.
 
-When at least three games have the helper, the kit takes it over in one release, without changing behaviour:
+### 16.11 Release 0.5.0: shared art, settings and tool helpers (#118, ADR 0011 D3)
 
-- `ui/art/art_settings.gd` becomes `WhiteSettings` (`core/settings.gd`, same file and rules).
-- `Art.draw_depth`, `Art.draw_badge`, `Art.style_button`, `Art.style_label` become statics of `WhiteArt`
-  (`ui/art.gd`), taking the colour table as a parameter; the theme table stays in the game.
-- `ArtOptions` becomes `WhiteOptionsPanel` (`ui/options_panel.gd`).
-- `WhiteDayScreen` gets a member `backdrop: Control` (null by default) and a hook `_make_backdrop() -> Control`
-  [null], called in `_build()` right after the background; and a hook `_style_screen() -> void` [no-op], called at the
-  end of `_build()` and after a theme change. Games then move `_art_setup()` out of `_extra_buttons()`.
-- `WhiteTileView` gets a hook `_draw_board(rect: Rect2, cell: float) -> void` [the current rim and grid], called where
-  `_draw()` now draws the rim, so games stop overriding `_draw()`.
+One kit developer builds this on `feature/kit-0.5.0` from `develop` before the game work of #118 starts. All additions
+are backward compatible (MINOR): a game that uses none of them behaves as with 0.4.0. Rules, theme tables, game texts
+and game-specific drawing stay in the games. New classes follow the kit conventions (`White*`, static where stated,
+tests in `tests/test_release_050.gd`, kit CI threshold raised to the new count).
 
-Migration per game: rename the helper calls, remove the game's copies; screenshots `before-after` all `same`. Until
-then nothing in the kit changes, and the games do not wait for it.
+**`WhiteSettings`** (`core/settings.gd`, static), the rules of 16.5:
+
+```gdscript
+const PATH := "user://settings.json"
+static func defaults(themes: PackedStringArray) -> Dictionary   # {"theme": themes[0] or "", "numbers": false, "motion": true}
+static func sanitize(data: Variant, themes: PackedStringArray) -> Dictionary   # wrong type/unknown theme -> default of that key; unknown keys kept
+static func read(themes: PackedStringArray, path: String = PATH) -> Dictionary # JSON.new().parse: a damaged file gives defaults without an engine error
+static func write(data: Dictionary, themes: PackedStringArray, path: String = PATH) -> bool   # writes sanitize(data)
+```
+
+**`WhiteOptionsPanel`** (`ui/options_panel.gd`, `extends PanelContainer`), the panel of 16.5:
+
+```gdscript
+signal changed(key: String, value: Variant)   # "theme" (id), "numbers" (bool), "motion" (bool)
+signal closed()
+static func open(parent: Control, state: Dictionary, colors: Dictionary, theme_name: Callable) -> WhiteOptionsPanel
+	# state: {"themes": PackedStringArray, "theme": String, optional "numbers": bool, optional "motion": bool}
+	# rows: theme when themes.size() > 1; numbers / motion when the key is present; close always
+func close() -> void
+```
+
+Dimmer (black, alpha 0.4, `MOUSE_FILTER_STOP`), centred panel (`StyleBoxFlat` from colours `panel`, `frame`,
+`shadow`), buttons styled with `WhiteArt.style_button`, first button focused, Escape closes, unhandled keys are
+consumed. A tap cycles the theme or toggles the boolean, updates its own text and emits `changed`; the game applies
+and stores the value. Kit text keys with NL/EN defaults in `WhiteText.BASE`: `options`, `theme` (`"Thema: %s"`),
+`numbers_on`, `numbers_off`, `motion_on`, `motion_off`, `close`; a game's own table still wins.
+
+**`WhiteArt`** (`ui/art.gd`, static; `colors` is the active theme's colour table):
+
+```gdscript
+static func color(colors: Dictionary, key: String) -> Color      # push_error and MAGENTA when missing
+static func draw_depth(ci: CanvasItem, rect: Rect2, radius: float, cell: float, lifted: bool, colors: Dictionary,
+		side_key := "side", shadow_key := "shadow", alpha := 1.0) -> Rect2   # 16.4; outline when colors has "outline"
+static func top_rect(rect: Rect2, cell: float, lifted: bool) -> Rect2
+static func draw_badge(ci: CanvasItem, rect: Rect2, value: int, cell: float, colors: Dictionary, alpha := 1.0) -> void
+static func style_button(b: Button, colors: Dictionary) -> void  # keys button, button_pressed, button_text; optional button_hover, button_edge, button_pressed_text
+static func style_label(l: Label, colors: Dictionary, key: String) -> void
+static func contrast(a: Color, b: Color) -> float                # WCAG 2.2 ratio, alpha ignored
+static func base_size(t: Texture2D, import_scale := 3.0) -> Vector2   # size in base units of an SVG imported at import_scale
+static func vgradient(ci: CanvasItem, rect: Rect2, top: Color, bottom: Color, radius := 0.0) -> void
+```
+
+The reference for `draw_depth`, `top_rect` and `draw_badge` is White Tally's `ui/art/art.gd` (it already has the
+optional keys and alpha), with the constants of 16.4 and 16.6.
+
+**`WhiteArgs`** (`core/args.gd`, static): `parse(args: PackedStringArray) -> Dictionary` (`--name=value`, bare
+`--name` is `"1"`, anything else ignored), the parser the own-screen games copied. **`WhiteShot`** (`ui/shot.gd`,
+static): `capture(node: Node, path: String, delay := 1.5) -> void` waits `delay` seconds and one drawn frame, saves
+the viewport as PNG, prints `shot <path> ok|error <n>` and quits with 0 or 1 (the minimal `--shot` of 16.9).
+
+**`WhiteAppIcons`** (`tools/app_icons.gd`, no `class_name`; games `preload` it), 16.7:
+
+```gdscript
+const MARKER := "<!-- foreground -->"
+const ADAPTIVE := 432
+const SAFE := 264
+const MARGIN := 2.0
+static func layers(svg: String) -> Dictionary     # {"background": String, "foreground": String}; {} unless MARKER occurs once
+static func render(svg: String, n: int) -> Image  # n x n RGB8, scale n / 128, no fill
+static func opaque(svg: String, n: int) -> bool   # every pixel alpha 1 when rendered at n
+static func background(svg: String) -> Image      # background layer, ADAPTIVE x ADAPTIVE RGB8
+static func foreground(svg: String) -> Image      # foreground layer fit inside SAFE - MARGIN, centred, RGBA8
+```
+
+**`WhitePlatformChecks`** (`tests/platform_checks.gd`, no `class_name`; games `preload` it from their `ios_tests` and
+`android_tests`): `icons_ios(check, icons_script)`, `icons_android(check, android_script)` with the checks of 16.7,
+and `boot(check, boot: Color)` with the checks of 16.13. `check` is the game's check callable, so the counts stay in
+the game's run.
+
+**Hooks.** `WhiteDayScreen`: member `backdrop: Control` (null); hook `_make_backdrop() -> Control` [null], called in
+`_build()` right after the background `ColorRect`, the result added at index 1 and kept in `backdrop`; hook
+`_style_screen() -> void` [no-op], called at the end of `_build()`; public `restyle()` calls `_style_screen()` and
+`view.queue_redraw()`. `WhiteTileView`: hook `_draw_board(rect: Rect2, cell: float) -> void` [the current rim and
+grid], called from `_draw()` where it draws them now. Kit fixture shots before/after: all `same`.
+
+**Local check.** `tools/check.sh` in the kit (host project as `tools/kit_host.sh`, kit threshold read from
+`.github/workflows/ci.yml`) and `templates/check.sh` for games (a copy of White Swing's `tools/check.sh`), 16.16.
+
+**Release.** `CHANGELOG.md` section `0.5.0` (all of the above; no breaking change), `VERSION` and `WhiteKit.VERSION`
+`0.5.0`, `templates/ci.yml` threshold, conventions updated. Merge to `develop`, tag `v0.5.0` on that commit (exception
+of section 8); pushing the tag needs the project lead's go. Before the push, games fetch it locally:
+`git -C addons/white_kit fetch $STEEF_GIT/white-kit tag v0.5.0`.
+
+**Migration per game (#118 step 2, before any visual change).**
+
+1. `git -C addons/white_kit checkout v0.5.0`; kit threshold in `ci.yml` from `templates/ci.yml`. White Drift, Sum and
+   Tally come from 0.3.0: read the 0.4.0 changelog; a game check that encodes 0.3.0-only progress behaviour follows
+   it (16.9); an existing `progress.json` still loads with the same positions and records. They never go back to a kit
+   before 0.4.0 afterwards (they are in TestFlight).
+2. `ArtSettings` is deleted; `Art.init` and `Art.set_*` call `WhiteSettings` with `Art.ids()`. Art gets
+   `static var motion := true`, `set_motion(on)`, and `init` reads `motion` and `--no-motion`. The settings tests call
+   `WhiteSettings` with the game's ids (same cases, plus `{"motion": "x"}` gives true).
+3. `ArtOptions` is deleted; the options button opens `WhiteOptionsPanel` and applies `changed` (set the value,
+   `_art_apply()`, redraw). Games that gain a panel in #118 (Flock, Sheep, Shift; 16.15) use it directly.
+4. `Art.draw_depth`, `draw_badge`, `top_rect`, `style_button`, `style_label` keep their names in the game's `Art` and
+   delegate to `WhiteArt` with the active colours, but only where the shots stay `same`; a game whose own body draws
+   differently (for example Flag's `style_main_button`, Drift's font) keeps that body and names it in its design.
+   Local `parse_args` and `--shot` capture code is replaced by `WhiteArgs` and `WhiteShot`.
+5. `WhiteDayScreen` games (Drift, Shift, Sum, Tally): `_art_setup()` moves to `_make_backdrop()` (Art.init, backdrop)
+   and `_style_screen()` (former `_art_apply()`); the options button stays where it is. `WhiteTileView` games (Drift,
+   Sum, Tally): the `_draw()` override becomes `_draw_board()`.
+6. Shots before step 1 (`addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots-before`) and after step 5
+   (`... build/shots-after`), then `shots.sh compare . build/shots-before build/shots-after`: every shot `same`; tests
+   green; commit `chore: update White Kit to v0.5.0 and use its art helpers`. A shot that differs means the helper
+   stays local (step 4).
 
 ### 16.12 Acceptance
 
@@ -2185,3 +2344,172 @@ Per game (the tester checks these; the per-game elements are in the ticket):
   theme.
 - With the numbers option on, every piece shows its value as a numeral; off, none does.
 - `git diff --stat <start>..HEAD -- sim data` is empty.
+
+### 16.13 Boot colour (#118, ADR 0011 D2)
+
+Every theme table gets the colour key `boot`: the colour shown before the first frame. Its value is the default
+theme's `bg_top`, unless the first screen is mostly another colour (then that colour, with the reason in the game's
+design). Family B adds the key to its `Art` table (White Glove: its current splash `#7FD8F0`, `sky_top` of
+`golden_hour`). Only the default theme's `boot` is used; a player's other theme does not change it.
+
+These settings equal the default theme's `boot`:
+
+| Where | Key |
+|---|---|
+| `project.godot` | `application/boot_splash/bg_color`, `rendering/environment/defaults/default_clear_color` (`show_image` stays false) |
+| iOS preset (`export_presets.cfg`) | `storyboard/custom_bg_color` (`use_custom_bg_color` stays true; the blank launch image stays) |
+| Android preset | `screen/background_color`, where the preset has the key |
+| Web preset | `html/head_include`: `<meta name="theme-color" content="#RRGGBB">` and `body{background:#RRGGBB}`; other CSS (Span's `touch-action:none`) stays; an empty include (Glove, Lie) gets both |
+
+Test (`WhitePlatformChecks.boot` in kit games, local code in Glove and Lie): each value above equals `boot` within
+1.5/255 per channel; in the web include every `#RRGGBB` (case-insensitive) equals `boot` and there are exactly two.
+The old `launch screen colour is #1B1F26` check becomes this one. Shots are unchanged by this (the first frame is the
+game screen).
+
+### 16.14 Explanatory texts (#118, ADR 0011 D6)
+
+Texts that explain the game (rules, help, hints, level names and HUD words that name a piece) describe what the player
+sees in the default theme and stay true in every theme of the game:
+
+1. Name things as the design shows them (eikel, mand, nest, schip, ring), by shape, position or role.
+2. No colour words for pieces or marks. Exceptions are fixed concepts that every theme keeps: the white main piece of
+   the series (White Shift's sailboat) and the black sheep.
+3. Games with two themes (Flag, Glove): words that fit both themes.
+4. NL and EN change together with the same meaning; text keys, share lines and record texts do not change.
+5. A test that asserts an old text literally is updated to the new text, and only that check (16.9).
+
+Concept texts for White Marble, Span, Flock, Sheep and Shift are in the board ticket under "Per spel"; the developer
+may polish the wording, not the meaning. Every other game: the developer reads its text table once against rules 1
+to 3 and names in the report what he changed or that nothing needed changing.
+
+### 16.15 Former optional items, now required (#118, ADR 0011 D4, D5)
+
+None of these touches `sim/`, `data/`, generators, input code or hit-testing.
+
+**A. Ambient animation and the motion option.** White Flock: wing beat of the terns. White Tally: steam above the
+cup. White Drift: fireflies. White Sheep: its existing fireflies (no new animation, only the option).
+
+- Drawn only, in the view or backdrop; never reads sim state beyond what is drawn now and never uses `WhiteRng` or the
+  game's random source. Pose is a pure function `pose(t: float, i: int)` of time and index with fixed phase tables.
+- The animated parts live in their own small `CanvasItem` (child of backdrop or view), so only that node redraws per
+  frame; at most 12 animated objects per screen; `set_process(Art.motion and not Art.still)`.
+- Under `--shot`, with `--no-motion` or with motion off: `pose(0, i)` (wings spread, steam as the current static SVG,
+  fireflies at their base positions, full alpha).
+- Wing beat: vertical squash of the wing shapes between 1.0 and 0.75 at 3 Hz, phase by bird index, inside the bird's
+  current footprint. Steam: two or three wisps rising 12 base units over 3 s while fading, looping. Fireflies: 6 to 10
+  dots in the decor area, never over the board rect or a label, drifting at most 8 base units from their base on
+  Lissajous paths (periods 4 to 9 s), alpha pulsing between 0.3 and 1.0 over 2 to 4 s.
+- Options panel row `motion` (16.5) in these four games. Tests: `pose(0, i)` equals the still pose; the same `t`
+  gives the same pose; the animated node does not process under `--shot` or with motion off, and does with motion on.
+
+**B. Pictogram headers (Flock, Sheep, Weight, Shift).** A new code-drawn `Control` (theme colours, at least 3:1
+against its background) sits where the label is. The label stays in the tree, keeps being updated and is visible only
+with `Art.numbers` on (then beside or above the pictograms). These four games have the numbers option (Weight already
+has the panel; Flock, Sheep and Shift get `WhiteOptionsPanel`). States are a pure function, tested at 0, the maximum
+and past it:
+
+| Game | Replaces | Pictograms |
+|---|---|---|
+| Flock | `evening` label | one moon per evening: full up to and including the current one, outline for the rest |
+| Flock | `counts` / `counts_short` | one bird per 10 birds of the evening's starting flock (rounded up): filled `ceil((flying + home) / 10)`, the rest outline (lost); messages between evenings stay text |
+| Sheep | `round` label | ten lights top right, one per picture: gold herd, dark black sheep, dim other or no herd, ring around the current one, empty for not yet played (dark and dim also differ in outline) |
+| Weight | level label (`Level n / 7`) | one dot per level: filled solved, larger ring current, outline to come |
+| Shift | kit `counter` and `par_label` (hidden in `_style_screen`) | a light string with `max(par, swipes)` lanterns: the first `min(swipes, par)` lit, unlit up to par, lanterns past par lit in the theme's alarm colour and hanging 6 base units lower; when the spacing would drop below 10 base units, the labels are shown regardless |
+| Shift | level tabs | one, two or three pennants as `Button.icon` next to the existing text |
+
+**C. White Shift, simpler cargo.** The board view draws barges without deck cargo (containers, ropes) when the cell
+in screen pixels (`cell * get_global_transform_with_canvas().get_scale().x`) is below 80; hull, bow and stern stay.
+Pure `simple_cargo(cell_px) -> bool` tested at 79.9 and 80. The developer logs the cell size of shots `small` and
+`day`; `small` must be simple and `day` detailed, otherwise the threshold becomes `small`'s value plus 1 (noted in the
+game design).
+
+**D. White Shift hulls.** Both barge orientations get the design's slate hull; the raft gets the design's wood,
+lightened until it reaches 3:1 on the water; contrast pairs in the game design updated. The rule text follows 16.14.
+
+**E. White Glove, import scale 3.0.** The themed SVGs (`assets/props/<theme>/`, `assets/people/<theme>/`) import
+with `svg/scale` 3.0 and mipmaps. Every place that draws them scales by `1 / Art.IMPORT_SCALE` (3.0) so the size on
+screen is unchanged: sprite scales, `draw_texture_rect` sizes, region and atlas rects (the HUD cut-out) times 3. Tests:
+each themed texture is 3 times its SVG width and height (plus or minus 1 px) and at most 2048; one prop and one person
+keep their drawn size in base units (constants from before the change). `tools/check_budgets.py` stays green; when a
+budget fails, the developer stops and reports the numbers instead of raising it. Shots of both themes compared by eye
+with the ones before (positions equal).
+
+**F. White Glove, Avondronde menu contrast.** Every text colour used on the menu sky reaches 4.5:1 against each sky
+stop behind it, in both themes; fix by darkening the sky stops of `evening_round` (same hue) or lightening the text.
+A test computes these ratios (WCAG formula, local function: Glove has no kit); the pairs go into Glove's design.
+
+### 16.16 Local checks (#118, ADR 0011 D7)
+
+- Kit games: `tools/check.sh` from `templates/check.sh` (White Swing's script: import, kit tests at the kit threshold
+  of `ci.yml`, game tests at `MIN_CHECKS`, leak warnings fail, prints `check ok` or `check failed`, exit 0 or 1).
+  Swing and Weight already have it.
+- White Glove and White Lie: `tools/check.sh` runs `--import`, `res://tests/run_tests.tscn -- --no-crash-reports
+  --no-network`, `python3 -I tools/test_i18n_sync.py` and `python3 -I tools/check_budgets.py`; same output and exit.
+- White Kit: `tools/check.sh` (16.11).
+- `$STEEF_GIT/steef-ai/config/checks.tsv`, one row per repository (the folder name of the main clone, as
+  `steef-wt` resolves it), tab-separated, cwd is the worktree top:
+
+```
+white-kit	test	flock -o -w 900 "$HOME/.cache/godot-white-kit.lock" timeout 900 bash tools/check.sh
+white-drift	test	flock -o -w 900 "$HOME/.cache/godot-white-drift.lock" timeout 900 bash tools/check.sh
+...                     the same for flag flip flock frost glove lie marble press sheep shift span sum swing tally weight
+```
+
+  Until a branch has `tools/check.sh` the check fails with "No such file"; the game developer's first commit adds it.
+
+### 16.17 Work order and acceptance (#118)
+
+Kit developer first (16.11), then one developer per game on `feature/art-skin` (the game's list is in the ticket):
+
+| # | Step | Section |
+|---|---|---|
+| 1 | Merge `develop` if ahead; `tools/check.sh`; `steef-wt test <map> test` as baseline | 16.16 |
+| 2 | Kit games: kit v0.5.0 and helper migration, shots `same` | 16.11 |
+| 3 | Icon: swap, layers, tools, tests, platform icons | 16.7 |
+| 4 | Boot colour | 16.13 |
+| 5 | Texts | 16.14 |
+| 6 | The game's items of 16.15 | 16.15 |
+| 7 | Tests and CI threshold, `tools/shots.txt` run and looked at, game docs (icon, boot colour, texts, extras, contrast), report with `steef-wt test` GETEST line | 16.9 |
+
+Acceptance per game (tester):
+
+- `steef-wt test <map> test` exits 0; check count not lower than at the start of #118; CI threshold equals the count.
+- Kit games pin `v0.5.0`; the helper migration commit has a shots comparison with every shot `same`.
+- `icon.svg` is the design icon of the default theme with the marker once; no `icon_candidate.svg` left; every
+  committed platform icon is byte-equal to what the tools produce (the icon tests say so).
+- Boot colour equal in all places of 16.13; a cold start on Web shows no dark flash for light themes (by eye).
+- Texts follow 16.14 in NL and EN; the concept texts of the ticket are in, with only wording changes.
+- The game's items of 16.15 work as specified; with motion off or under `--shot` nothing animates.
+- `git diff --stat <start of #118>..HEAD -- sim data` and the generator tools are empty.
+- Pulse (after the merges): the 16 icons are byte-equal to the games' `icon.svg` (16.7).
+
+### 16.18 Shared layer: inventory and order (Steef 2026-12-01, ADR 0011 D3)
+
+Steef wants shared functionality and logic in the shared layer; the rules of each game stay in the game. Inventory of
+the 18 repositories (Cap, Lie, Glove = family B; Shift, Tally, Drift, Sum = day-screen games; Maze and the ten newer
+games = own-screen kit games):
+
+| # | Duplicated now | Where | To the kit? | When |
+|---|---|---|---|---|
+| 1 | Settings file, options panel, depth/badge/contrast drawing | `ui/art/` of 14 kit games | yes | #118 (0.5.0) |
+| 2 | Debug arguments and `--shot` capture | 10 own-screen games, Maze | yes | #118 (0.5.0, `WhiteArgs`, `WhiteShot`) |
+| 3 | Icon rendering, icon and boot checks | `tools/*_icons.gd`, `tests/ios_tests.gd`, `tests/android_tests.gd` of 14 games | yes | #118 (0.5.0) |
+| 4 | Local check script | Swing, Weight; others by hand | yes (template) | #118 (0.5.0) |
+| 5 | Backdrop, style and board hooks | `_extra_buttons` and `_draw` workarounds | yes | #118 (0.5.0) |
+| 6 | Help panel ("Uitleg"), language toggle and its storage (`settings.cfg` in Marble, Span) | own-screen games | yes: `WhiteHelpPanel`, language in `WhiteSettings` | follow-up A |
+| 7 | Export preset tests in full (iOS, Android, Web), `ios.yml`, Android build steps, `tools/measure.gd` | 14 kit games | yes: `WhitePlatformChecks` complete, templates | follow-up B |
+| 8 | Search for par (BFS, iterative deepening with a table, counts as limits) | `sim/solver.gd` of Drift, Flip, Press, Shift, Sum, Tally, Weight | the search algorithms yes (`WhiteSearch` with callables), the move generation and pruning no (rules) | follow-up C; proof: every stored par identical |
+| 9 | Generators | `sim/generator.gd`, `tools/build_puzzles.gd` | only the shared loop (seeded retries, filters, output) on top of `WhitePrecompute`; the generation itself no | with follow-up C |
+| 10 | Own attempt and level progress without saving | own-screen games (Frost `sim/attempt.gd`, Maze `profile_store.gd`) | yes: `WhiteAttempt`/`WhiteProgress` where the game has levels; needs Steef's choice which games save progress | follow-up D |
+| 11 | Platform layer (profile, merge, mastery, rewards, season, player name, online client, backends, daily) | `platform/` of Cap, Lie, Glove (near copies) | yes, as an opt-in kit module for online games | follow-up E |
+| 12 | Boot flow, menus, settings screen, error and report overlays, UI theme | `boot/`, `ui/` of Cap, Lie, Glove | the generic parts yes (with E); game screens no | follow-up E |
+| 13 | Tools: i18n sync, budget check, contact sheet, CI shot fetch, web smoke test, sound synthesis, sine table | `tools/` of Cap, Lie, Glove | yes, as kit tools | follow-up F |
+| 14 | Pulse SDK `addons/st33f` | Cap, Lie, Glove | no: it belongs to pulse; one version check across the games | with E |
+| 15 | Bots | `bots/` of Cap, Lie, Glove, Marble's simulated players | no: behaviour is game rules | - |
+| 16 | CI workflow | every game | already `templates/ci.yml`; games drift from it | with B |
+
+Proposed follow-up tickets (titles in Dutch, for the board): A "Kit: uitlegpaneel en taalkeuze gedeeld",
+B "Kit: export- en platformtests en CI-templates gedeeld", C "Kit: gedeelde zoekalgoritmen voor par (WhiteSearch)",
+D "Kit: voortgang en niveaus voor de eigen-scherm-spellen" (needs a choice by Steef), E "Kit-module online:
+platformlaag van Cap, Lie en Glove gedeeld", F "Kit: gedeelde tools voor vertalingen, budget en screenshots".
+Order: A and B first (small, many games), then C, then E with F, D when Steef has chosen.

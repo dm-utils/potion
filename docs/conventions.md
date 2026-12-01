@@ -147,7 +147,14 @@ addons/white_kit/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
 - Import at `svg/scale` 3.0 (2.0 for decor above 256 base units) with mipmaps; no imported texture above 2048 px.
 - Shadows, thickness, gloss, big planes and gradients are drawn with code from the theme's colour table.
 - `sim/`, `data/` and generator tools never change in art work.
-- Player choices (theme, numbers) go to `user://settings.json`, never into the progress file.
+- Player choices (theme, numbers, motion) go to `user://settings.json` (`WhiteSettings` from 0.5.0), never into the
+  progress file.
+- `icon.svg` has the foreground marker `<!-- foreground -->` exactly once (design 16.7); platform icons are always
+  regenerated with the icon tools, never edited by hand.
+- Each theme has a `boot` colour; splash, clear colour, launch screen and web page use the default theme's (16.13).
+- Explanatory texts name things, not colours (16.14).
+- Ambient animation is drawn only, deterministic, and off under `--shot` and with motion off (16.15).
+- Shared logic goes into the kit; a game keeps rules, theme tables, texts and game-specific drawing (16.18).
 
 ## Branches and releases
 
@@ -156,7 +163,7 @@ addons/white_kit/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
 - Semantic versions in `VERSION` and `WhiteKit.VERSION` (always equal; a test checks this). `CHANGELOG.md` has a
   section per version, newest first, with breaking changes marked. A new hook, signal or class is a MINOR version.
 - A release is tagged `v<VERSION>` on the commit merged to `main`; CI on the tag checks that the tag matches
-  `VERSION`. `v0.1.0` and `v0.2.0` sit on `develop` commits; the pull request that brings them to `main` is therefore a
+  `VERSION`. `v0.1.0`, `v0.2.0` and `v0.5.0` sit on `develop` commits; the pull request that brings them to `main` is therefore a
   merge commit (no squash, no rebase). Tags are never moved.
 - Games pin a tag; their CI rejects any other submodule commit.
 - Branch names: `feature/<description>`, `fix/<description>`, `chore/<description>`.
@@ -174,6 +181,8 @@ git add .gitmodules addons/white_kit
 - Clone a game with `git clone --recurse-submodules`, or run `git submodule update --init` after a plain clone.
 - Export preset: add `addons/white_kit/tests/*,addons/white_kit/tools/*` to `exclude_filter`.
 - CI: copy `templates/ci.yml` to `.github/workflows/ci.yml` and set `MIN_CHECKS` to the game's own check count.
+- Local check: copy `templates/check.sh` (from 0.5.0) to `tools/check.sh`; `config/checks.tsv` in steef-ai has a row
+  `white-<name>	test	flock -o -w 900 "$HOME/.cache/godot-white-<name>.lock" timeout 900 bash tools/check.sh`.
 - Update: `git -C addons/white_kit fetch --tags && git -C addons/white_kit checkout v<new>`, take the kit threshold
   from the new `templates/ci.yml`, run the game tests and the before/after screenshot comparison, commit
   `chore: update White Kit to v<new>`.

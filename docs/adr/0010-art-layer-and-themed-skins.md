@@ -1,6 +1,7 @@
 # 0010 Art layer and themed skins
 
-Date: 2026-12-01. Status: accepted. Design section 16; board ticket #117.
+Date: 2026-12-01. Status: accepted; amended by 0011 (icons, boot colour, motion option, kit 0.5.0, #118). Design
+section 16; board ticket #117.
 
 ## Context
 - Steef chose an illustrated design for 16 White games (ticket #117). The designs are HTML pages with hand-written SVG:
