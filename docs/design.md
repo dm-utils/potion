@@ -1,4 +1,6 @@
-# White Kit - design
+# Potion - design
+
+Note: Potion was called White Kit until 2026-12-01 (addon folder `addons/white_kit`, now `addons/potion`). Class names (`WhiteKit`, `WhiteDayScreen`, ...) are unchanged. ADRs 0001-0011 keep the old name as written.
 
 Status: art layer and themed skins designed for the games, built per game first, kit part later (section 16, ADR
 0010); version 0.4.0 designed, not built (section 15); version 0.3.0 built (section 14); version 0.2.0 built and tagged (section 13); version 0.1.0
@@ -8,7 +10,7 @@ are in `docs/conventions.md`.
 
 ## 1. Purpose
 
-White Kit is the shared base of the White daily puzzle games (Godot 4.7.2, GDScript, web first, Android later). It
+Potion is the shared base of the White daily puzzle games (Godot 4.7.2, GDScript, web first, Android later). It
 holds everything that is the same in every game of the series, so each game repository only contains its own rules,
 solver, generator, board drawing and texts.
 
@@ -37,7 +39,7 @@ what a tile looks like and which move a gesture means stay in the game.
 | A2 | Every game has a daily set of three levels (easy, medium, hard) and a practice mode, like White Shift. White Tally has confirmed this; in its phase 1 it uses practice only (section 13.1). | `WhiteDayScreen` supports another level count through a hook, but the layout is designed for three. |
 | A3 | The puzzle day is the Dutch calendar day (White Shift ADR 0003) for every game. | `WhiteDaily` would need a time zone parameter. |
 | A4 | All repositories are public on GitHub; the kit is fetched over HTTPS without credentials. | Private repositories need a deploy key or token in CI. |
-| A5 | The kit is always installed at `res://addons/white_kit/` (fixed path). | Kit tests and the CI template refer to this path. |
+| A5 | The kit is always installed at `res://addons/potion/` (fixed path). | Kit tests and the CI template refer to this path. |
 | A6 | Godot's editor file scan skips every folder that contains a `project.godot` (nested project) and every folder with a `.gdignore`. The kit repository therefore has no `project.godot` at its root. | Verified in step 1 of section 10, in the kit host and in White Shift: `.godot/global_script_class_cache.cfg` lists only the kit classes. |
 | A7 | White Tally's moves can be written as fixed-width tokens of upper-case letters and digits (for example cell plus direction). Confirmed by White Tally's design. | The record grammar (section 6.1) gets a separator; a major version. |
 | A8 | Puzzles shown by the shared screen are dictionaries with at least an integer `par`. | Games without par set `par` to their reference score. |
@@ -80,7 +82,7 @@ Tally, White Sum and White Drift (ADR 0007, section 14.1).
 
 ## 4. Repository layout and installation
 
-The repository root is the addon root. A game includes the repository as a git submodule at `addons/white_kit`
+The repository root is the addon root. A game includes the repository as a git submodule at `addons/potion`
 (ADR 0001). There is no `plugin.cfg`: the kit has no editor plugin; its global classes (`class_name`) are available as
 soon as the folder is in the project.
 
@@ -88,7 +90,7 @@ There is no licence file: the code is public to read but all rights are reserved
 no licence is planned.
 
 ```
-white-kit/                     (= res://addons/white_kit/ in a game)
+potion/                     (= res://addons/potion/ in a game)
   README.md  VERSION  CHANGELOG.md
   core/
     kit.gd              WhiteKit           version constant
@@ -142,7 +144,7 @@ Rules for this layout:
 - Fixture data uses the extension `.json` but lives under `tests/`, which every game excludes from its export
   (section 10, step 1).
 - The `.uid` files are committed together with their script. Without them, the first import in a game writes them
-  into `addons/white_kit/` and the submodule shows as modified. A new script is therefore committed only after an
+  into `addons/potion/` and the submodule shows as modified. A new script is therefore committed only after an
   import (`tools/kit_host.sh` imports first) has created its `.uid`.
 
 ## 5. Components and API
@@ -156,10 +158,10 @@ except the virtual hooks of `WhiteDayScreen`, `WhiteRules`, `WhitePrecompute`, `
 ```gdscript
 class_name WhiteKit
 const VERSION := "0.2.0"        # always equal to the VERSION file; "0.3.0" from release 0.3.0
-const INSTALL_PATH := "res://addons/white_kit/"
+const INSTALL_PATH := "res://addons/potion/"
 ```
 
-Acceptance: a kit test reads `res://addons/white_kit/VERSION` and checks that it equals `WhiteKit.VERSION` (trimmed).
+Acceptance: a kit test reads `res://addons/potion/VERSION` and checks that it equals `WhiteKit.VERSION` (trimmed).
 
 ### 5.2 WhiteDaily (`core/daily.gd`)
 
@@ -511,7 +513,7 @@ Acceptance (kit tests; AC-S1 to AC-S4 of Pulse design §13.5):
   toggle with equal JSON values (a whole number may come back as `2.0`); `"format": 3` stays 3; `"format": "2"`,
   `1.5` or `-1` give 2; `solved_at` of `"x"`, `0`, `-5` or `1.5` is left out (AC-S4).
 
-Kit tests use their own file names under `user://` (prefix `white_kit_test_`) and delete them afterwards.
+Kit tests use their own file names under `user://` (prefix `potion_test_`) and delete them afterwards.
 
 ### 5.9 WhiteText (`core/text.gd`)
 
@@ -796,7 +798,7 @@ time is reported the same way and also fails the run. `push_error` does not coun
 that `push_error` on purpose. `--min-checks` stays as a second guard: it catches a suite that is not called at all.
 In 0.1.0 the runner did not count script errors and relied on `--min-checks` alone.
 
-Because games exclude `addons/white_kit/tests/*` from their export, `WhiteTestRunner` is never exported; it must
+Because games exclude `addons/potion/tests/*` from their export, `WhiteTestRunner` is never exported; it must
 therefore not be referenced from game code outside `tests/`.
 
 Kit tests: `tests/run_kit_tests.tscn` (root `Node` with `run_kit_tests.gd`, which extends `WhiteTestRunner`) runs the
@@ -815,7 +817,7 @@ Fixture game (`tests/fixtures/`, no `class_name`, loaded with `preload`):
 - `wide_rules.gd`: the same game with three-character tokens (`"A1U"`, `"A1D"`), `move_len() == 3`, to test
   multi-character records.
 - `fixture_screen.gd`: a `WhiteDayScreen` subclass with a plain `Control` as view, the counter rules, its own save path
-  (`user://white_kit_test_progress.json`) and fixture puzzle files `daily.json` (two dates) and `practice.json`
+  (`user://potion_test_progress.json`) and fixture puzzle files `daily.json` (two dates) and `practice.json`
   (two sets), each puzzle `{"par": 3}`. Variants for the `_play_message`, `count_final` and `_practice_only` tests are
   set through member flags on the fixture (`practice_only` for the last; from 0.3.0 also `max_width` and
   `safe_area`, section 14.8).
@@ -830,7 +832,7 @@ Fixture game (`tests/fixtures/`, no `class_name`, loaded with `preload`):
 `test_precompute.gd` runs the fixture generator as a child Godot process:
 `OS.execute(OS.get_executable_path(), ["--headless", "--path", <globalized res://>, "-s", <generator>, "--", ...args],
 output, true)`, so exit codes and printed lines are the real ones of a command-line run. Its files are under `user://`
-with the prefix `white_kit_test_`. This works unchanged inside a game, where the kit tests also run. The runner
+with the prefix `potion_test_`. This works unchanged inside a game, where the kit tests also run. The runner
 fixtures are run the same way, as scenes instead of `-s` scripts.
 
 ### 5.14 WhitePrecompute (`tools/precompute.gd`)
@@ -944,25 +946,25 @@ the day key (the puzzle day, `WhiteDaily`), the level position in the day's list
 The kit has no `project.godot`. For its own tests:
 
 - Local: `tools/kit_host.sh [dir]` (default `build/host`): creates `build/.gdignore` when the directory is under
-  `build/`, creates the host directory, copies `templates/host/project.godot`, links `addons/white_kit` to the
+  `build/`, creates the host directory, copies `templates/host/project.godot`, links `addons/potion` to the
   repository root, runs `godot --headless --path <dir> --import` and then
-  `timeout 300 godot --headless --path <dir> res://addons/white_kit/tests/run_kit_tests.tscn`. The exit code of the
+  `timeout 300 godot --headless --path <dir> res://addons/potion/tests/run_kit_tests.tscn`. The exit code of the
   tests is the exit code of the script. The nested `project.godot` and `build/.gdignore` stop Godot from scanning the
   link recursively. The import also creates the `.uid` file of a new script (section 4).
-- CI: the repository is checked out at `host/addons/white_kit` and the template copied to `host/project.godot`.
+- CI: the repository is checked out at `host/addons/potion` and the template copied to `host/project.godot`.
 
-`templates/host/project.godot`: `config_version=5`, name `White Kit host`, features `4.7` and `GL Compatibility`, GL
+`templates/host/project.godot`: `config_version=5`, name `Potion host`, features `4.7` and `GL Compatibility`, GL
 Compatibility renderer, no main scene, default GDScript warnings (so kit code must be free of warnings with default
 settings; intended integer divisions carry `@warning_ignore("integer_division")`). From 0.3.0 the main scene is
-`res://addons/white_kit/tests/fixtures/fixture_main.tscn` and the window and stretch settings are those of the games
+`res://addons/potion/tests/fixtures/fixture_main.tscn` and the window and stretch settings are those of the games
 (section 14.6), so the screenshot tool can be tested in the host.
 
 ### 7.2 Kit CI (`.github/workflows/ci.yml`)
 
 Triggers: pushes to `develop` and `main`, pull requests to `main`, tags `v*`, manual runs. One job on `ubuntu-24.04`:
 
-1. Checkout to `host/addons/white_kit`; copy the host template to `host/project.godot`.
-2. `uses: ./host/addons/white_kit/ci/setup-godot` (section 7.3).
+1. Checkout to `host/addons/potion`; copy the host template to `host/project.godot`.
+2. `uses: ./host/addons/potion/ci/setup-godot` (section 7.3).
 3. Import the host project; run the kit tests with `--min-checks=522` (section 13.4; 635 and then the 0.3.0 count,
    section 14.6).
 4. Reference vectors: run `tools/rng_vectors.gd` in the host and `python3 -I tools/reference/white_rng.py`; `diff`
@@ -985,12 +987,12 @@ A game copies this file to `.github/workflows/ci.yml` and adapts the header comm
 number of checks of its own tests (`MIN_CHECKS`). Triggers, concurrency and permissions as in White Shift. Steps:
 
 1. `actions/checkout` with `submodules: true`.
-2. Kit pin check: `v=$(cat addons/white_kit/VERSION)`;
-   `git -C addons/white_kit fetch --depth=1 origin "refs/tags/v$v:refs/tags/v$v"`; fail unless
-   `git -C addons/white_kit rev-parse "v$v^{commit}"` equals `git -C addons/white_kit rev-parse HEAD`. Write
-   `White Kit v<version>` to the step summary.
-3. `uses: ./addons/white_kit/ci/setup-godot`.
-4. Import; kit tests (`res://addons/white_kit/tests/run_kit_tests.tscn` with `-- --min-checks=522`, the kit's check
+2. Kit pin check: `v=$(cat addons/potion/VERSION)`;
+   `git -C addons/potion fetch --depth=1 origin "refs/tags/v$v:refs/tags/v$v"`; fail unless
+   `git -C addons/potion rev-parse "v$v^{commit}"` equals `git -C addons/potion rev-parse HEAD`. Write
+   `Potion v<version>` to the step summary.
+3. `uses: ./addons/potion/ci/setup-godot`.
+4. Import; kit tests (`res://addons/potion/tests/run_kit_tests.tscn` with `-- --min-checks=522`, the kit's check
    count at the pinned tag); game tests (`res://tests/run_tests.tscn` with `-- --min-checks=<N>`).
 5. Puzzles left (only when `data/daily.json` exists): days from today on, warning below 14 - White Shift's step.
 6. From 0.3.0: debug screenshots from `tools/shots.txt` (only when the file exists) as artifact `shots` (section 14.6).
@@ -1017,9 +1019,9 @@ When a game updates the kit, it takes the kit threshold from the template of the
 - The output of `WhiteSeed` and `WhiteRng` is frozen: changing it is always MAJOR (also in 0.x), and the reference
   vectors in the tests may only change together with such a bump. Defining the result of an input that had no usable
   result before (such as a `range_int` span beyond int64 in 0.2.0) is not a change of output.
-- Games pin a tagged release; the CI check in 7.4 enforces it. Updating a game: `git -C addons/white_kit fetch --tags`,
-  `git -C addons/white_kit checkout v<new>`, `git add addons/white_kit`, run the game's tests, commit
-  `chore: update White Kit to v<new>`.
+- Games pin a tagged release; the CI check in 7.4 enforces it. Updating a game: `git -C addons/potion fetch --tags`,
+  `git -C addons/potion checkout v<new>`, `git add addons/potion`, run the game's tests, commit
+  `chore: update Potion to v<new>`.
 
 ## 9. What White Tally gets
 
@@ -1053,12 +1055,12 @@ Status: done (2026-11-17). White Shift `develop` at 530b879 pinned `v0.1.0`; CI 
 White Shift has since been updated to `v0.2.0` (section 13).
 
 Requirements: no change in behaviour, identical puzzles (data files byte-identical), all existing 177 checks green
-after every step. One commit per step on a `chore/white-kit` branch in White Shift; tests run after every step. The kit
+after every step. One commit per step on a `chore/potion` branch in White Shift; tests run after every step. The kit
 is tagged `v0.1.0` (kit CI green) before step 1.
 
 | Step | Change | Files |
 |---|---|---|
-| 1 | Add the kit as submodule at `v0.1.0`: `git submodule add https://github.com/dm-utils/white-kit.git addons/white_kit`, then check out the tag. Export preset: `exclude_filter="tests/*,tools/*,addons/white_kit/tests/*,addons/white_kit/tools/*"`. README: clone with `--recurse-submodules`, or run `git submodule update --init` after a plain clone. CI from `templates/ci.yml` with `--min-checks=177`; keep White Shift's header comment. Verify assumption A6 (after re-import, `.godot/global_script_class_cache.cfg` lists the kit classes and no fixture or template scripts). | `.gitmodules` (new), `addons/white_kit` (gitlink, new), `export_presets.cfg`, `README.md`, `.github/workflows/ci.yml` |
+| 1 | Add the kit as submodule at `v0.1.0`: `git submodule add https://github.com/dm-utils/potion.git addons/potion`, then check out the tag. Export preset: `exclude_filter="tests/*,tools/*,addons/potion/tests/*,addons/potion/tools/*"`. README: clone with `--recurse-submodules`, or run `git submodule update --init` after a plain clone. CI from `templates/ci.yml` with `--min-checks=177`; keep White Shift's header comment. Verify assumption A6 (after re-import, `.godot/global_script_class_cache.cfg` lists the kit classes and no fixture or template scripts). | `.gitmodules` (new), `addons/potion` (gitlink, new), `export_presets.cfg`, `README.md`, `.github/workflows/ci.yml` |
 | 2 | `ShiftDaily` becomes a wrapper: keeps `FIRST_DAY`; `nl_offset`, `date_at`, `today` call `WhiteDaily`; `number(date)` calls `WhiteDaily.number(date, FIRST_DAY)`. | `sim/daily.gd` |
 | 3 | `ShiftGenerator.seed_for(text)` returns `WhiteSeed.fnv1a64(text)`. | `sim/generator.gd` |
 | 4 | `ShiftPuzzles` keeps `DAILY`, `PRACTICE`, `_puzzle` and its public functions; they delegate to one lazily created `WhitePuzzleStore.new(DAILY, PRACTICE, _puzzle)`. | `sim/puzzles.gd` |
@@ -1586,13 +1588,13 @@ shots.sh before-after <project dir> <scenario file> <old kit ref> [<new kit ref>
   `shot <name> missing` per scenario and exits 1 when any is missing, else 0. The virtual screen must be at least as
   large as the largest resolution; 1920x1440 is fixed, so scenarios wider than 1920 or taller than 1440 are rejected as
   bad lines. (A smaller virtual screen than the window would count as a safe-area inset in games that use it.)
-- `compare`: runs `godot --headless --path <project dir> -s res://addons/white_kit/tools/compare_shots.gd -- --a=<abs
+- `compare`: runs `godot --headless --path <project dir> -s res://addons/potion/tools/compare_shots.gd -- --a=<abs
   a> --b=<abs b> [--diff=<abs diff>]` and returns its exit code.
 - `before-after`: compares the game's screenshots under two kit versions without changing the game's own files.
   1. When not already running from a copy (environment variable `WHITE_SHOTS_COPY` unset): copy itself to a new
      `mktemp -d` folder and `exec` that copy with `WHITE_SHOTS_COPY=1` and the same arguments (the submodule checkout
      below replaces the script file while it runs).
-  2. `kit=<project dir>/addons/white_kit`; fail with exit code 2 and `kit has local changes` when
+  2. `kit=<project dir>/addons/potion`; fail with exit code 2 and `kit has local changes` when
      `git -C $kit status --porcelain` is not empty.
   3. `orig=$(git -C $kit rev-parse HEAD)`; `new=<new kit ref>` or `$orig` when omitted. A trap restores
      `git -C $kit checkout --quiet $orig` on every exit.
@@ -1631,7 +1633,7 @@ The bounding box makes "only the clock differs" or "only the column moved" visib
         if: hashFiles('tools/shots.txt') != ''
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
-          addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots
+          addons/potion/tools/shots.sh run . tools/shots.txt build/shots
 
       - uses: actions/upload-artifact@v7
         if: always() && hashFiles('tools/shots.txt') != ''
@@ -1641,11 +1643,11 @@ The bounding box makes "only the clock differs" or "only the column moved" visib
           retention-days: 7
 ```
 
-- Host template (`templates/host/project.godot`): `run/main_scene="res://addons/white_kit/tests/fixtures/fixture_main.tscn"`,
+- Host template (`templates/host/project.godot`): `run/main_scene="res://addons/potion/tests/fixtures/fixture_main.tscn"`,
   viewport 720x1280, stretch mode `canvas_items`, aspect `expand` (the series' settings), so the fixture screen can be
   shot like a game.
 - Kit CI, new last step "Screenshot tool smoke test": install `xvfb libgl1-mesa-dri`; `tools/shots.sh run host
-  host/addons/white_kit/tests/fixtures/shots.txt build/a`; the same into `build/b`; `tools/shots.sh compare host build/a
+  host/addons/potion/tests/fixtures/shots.txt build/a`; the same into `build/b`; `tools/shots.sh compare host build/a
   build/b` must exit 0 (determinism, A12). The fixture `shots.txt` has two scenarios: `tiles 720x1280 --practice` and
   `wide 1600x900 --practice`.
 - The determinism grep stays on `core/` and `tools/`; `ui/tile_view.gd` uses no randomness.
@@ -1721,7 +1723,7 @@ Acceptance (every item is a check):
   cursor follows the grabbed tile; Esc releases.
 - `BOARD_SWIPES`: a drag anywhere in the view, also outside the board, emits `move_chosen(dir)` when `board_moves` is
   true; with `board_moves` false it nudges and emits nothing; arrows return the code or null; taps and Space do nothing.
-- Screenshot tools (child processes like `test_precompute.gd`; PNGs written to `user://white_kit_test_shots_*` with
+- Screenshot tools (child processes like `test_precompute.gd`; PNGs written to `user://potion_test_shots_*` with
   `Image.save_png`): two equal folders give exit 0 and `same` lines; one changed pixel gives exit 1 and
   `differs <name> 1 pixels box x,y,1,1`; a size difference, a missing file in either folder and an unreadable file are
   reported as specified; the diff image has the red pixel at the changed position; missing `--a` gives exit 2.
@@ -2168,7 +2170,7 @@ apply `--level`, `--lang`, `--theme`, `--numbers` and the game's own scenario ar
 frame, save the viewport as PNG to the given path, quit. Clocks show the frozen value as in 14.2 where the game has a
 clock.
 
-Run: `addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots` (needs `xvfb-run`; kit 0.3.0 or later). The
+Run: `addons/potion/tools/shots.sh run . tools/shots.txt build/shots` (needs `xvfb-run`; kit 0.3.0 or later). The
 developer opens the PNGs and compares them with the design section: same palette, frame and backdrop recognisable,
 board readable, nothing overlaps the board, buttons readable. Before/after numbers are not needed: every shot changes
 by design.
@@ -2306,11 +2308,11 @@ grid], called from `_draw()` where it draws them now. Kit fixture shots before/a
 **Release.** `CHANGELOG.md` section `0.5.0` (all of the above; no breaking change), `VERSION` and `WhiteKit.VERSION`
 `0.5.0`, `templates/ci.yml` threshold, conventions updated. Merge to `develop`, tag `v0.5.0` on that commit (exception
 of section 8); pushing the tag needs the project lead's go. Before the push, games fetch it locally:
-`git -C addons/white_kit fetch $STEEF_GIT/white-kit tag v0.5.0`.
+`git -C addons/potion fetch $STEEF_GIT/potion tag v0.5.0`.
 
 **Migration per game (#118 step 2, before any visual change).**
 
-1. `git -C addons/white_kit checkout v0.5.0`; kit threshold in `ci.yml` from `templates/ci.yml`. White Drift, Sum and
+1. `git -C addons/potion checkout v0.5.0`; kit threshold in `ci.yml` from `templates/ci.yml`. White Drift, Sum and
    Tally come from 0.3.0: read the 0.4.0 changelog; a game check that encodes 0.3.0-only progress behaviour follows
    it (16.9); an existing `progress.json` still loads with the same positions and records. They never go back to a kit
    before 0.4.0 afterwards (they are in TestFlight).
@@ -2326,9 +2328,9 @@ of section 8); pushing the tag needs the project lead's go. Before the push, gam
 5. `WhiteDayScreen` games (Drift, Shift, Sum, Tally): `_art_setup()` moves to `_make_backdrop()` (Art.init, backdrop)
    and `_style_screen()` (former `_art_apply()`); the options button stays where it is. `WhiteTileView` games (Drift,
    Sum, Tally): the `_draw()` override becomes `_draw_board()`.
-6. Shots before step 1 (`addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots-before`) and after step 5
+6. Shots before step 1 (`addons/potion/tools/shots.sh run . tools/shots.txt build/shots-before`) and after step 5
    (`... build/shots-after`), then `shots.sh compare . build/shots-before build/shots-after`: every shot `same`; tests
-   green; commit `chore: update White Kit to v0.5.0 and use its art helpers`. A shot that differs means the helper
+   green; commit `chore: update Potion to v0.5.0 and use its art helpers`. A shot that differs means the helper
    stays local (step 4).
 
 ### 16.12 Acceptance
@@ -2445,12 +2447,12 @@ A test computes these ratios (WCAG formula, local function: Glove has no kit); t
   Swing and Weight already have it.
 - White Glove and White Lie: `tools/check.sh` runs `--import`, `res://tests/run_tests.tscn -- --no-crash-reports
   --no-network`, `python3 -I tools/test_i18n_sync.py` and `python3 -I tools/check_budgets.py`; same output and exit.
-- White Kit: `tools/check.sh` (16.11).
+- Potion: `tools/check.sh` (16.11).
 - `$STEEF_GIT/steef-ai/config/checks.tsv`, one row per repository (the folder name of the main clone, as
   `steef-wt` resolves it), tab-separated, cwd is the worktree top:
 
 ```
-white-kit	test	flock -o -w 900 "$HOME/.cache/godot-white-kit.lock" timeout 900 bash tools/check.sh
+potion	test	flock -o -w 900 "$HOME/.cache/godot-potion.lock" timeout 900 bash tools/check.sh
 white-drift	test	flock -o -w 900 "$HOME/.cache/godot-white-drift.lock" timeout 900 bash tools/check.sh
 ...                     the same for flag flip flock frost glove lie marble press sheep shift span sum swing tally weight
 ```

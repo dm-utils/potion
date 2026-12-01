@@ -1,4 +1,4 @@
-# White Kit
+# Potion
 
 Shared base for the White daily puzzle games (Godot 4.7.2, GDScript): the Dutch puzzle day, a portable seed hash and
 random generator, precomputed puzzle loading, attempt records with undo and two count modes, a robust progress file,
@@ -12,14 +12,14 @@ Status: version 0.4.0. See `docs/design.md` and `docs/adr/`.
 The repository root is the addon root. Add it as a submodule at a release tag:
 
 ```bash
-git submodule add https://github.com/dm-utils/white-kit.git addons/white_kit
-git -C addons/white_kit checkout v0.4.0
-git add .gitmodules addons/white_kit
+git submodule add https://github.com/dm-utils/potion.git addons/potion
+git -C addons/potion checkout v0.4.0
+git add .gitmodules addons/potion
 ```
 
 Clone a game with `git clone --recurse-submodules` (or run `git submodule update --init` afterwards). Copy
-`templates/ci.yml` to the game's `.github/workflows/ci.yml` and exclude `addons/white_kit/tests/*` and
-`addons/white_kit/tools/*` from the export preset. Details in `docs/conventions.md`.
+`templates/ci.yml` to the game's `.github/workflows/ci.yml` and exclude `addons/potion/tests/*` and
+`addons/potion/tools/*` from the export preset. Details in `docs/conventions.md`.
 
 ## Board view
 
@@ -35,8 +35,8 @@ feeds it generic steps: `animate([{"kind": "move", "moves": [[from, to]], "time"
 A game lists its debug screenshot scenarios in `tools/shots.txt` (`<name> <W>x<H> [arguments]`, one per line):
 
 ```bash
-addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots
-addons/white_kit/tools/shots.sh before-after . tools/shots.txt v0.2.0 v0.3.0   # compare two kit versions
+addons/potion/tools/shots.sh run . tools/shots.txt build/shots
+addons/potion/tools/shots.sh before-after . tools/shots.txt v0.2.0 v0.3.0   # compare two kit versions
 ```
 
 `before-after` checks out the two kit refs in turn, writes `build/shots/{before,after,diff}` and exits 1 when a

@@ -5,7 +5,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 
 | Term | Meaning |
 |---|---|
-| Addon root | The repository root of White Kit, installed in a game at `res://addons/white_kit/`. |
+| Addon root | The repository root of Potion, installed in a game at `res://addons/potion/`. |
 | App id | The Android package name of a game, `com.st33f.white<name>` without a hyphen (`com.st33f.whitecap`). Never changes, so installed apps keep updating (ADR 0008). |
 | Art layer | Everything a game draws for its chosen illustrated design (backdrop, restyled UI, frame, board surface, pieces with depth), only in view and UI code; simulation and data are untouched (design 16, ADR 0010). |
 | Asset cleaning rules | The rules a standalone SVG under `art/` and `icon.svg` follow: one element, viewBox in base units, no filter, `use`, text, CSS or image (design 16.3). |
@@ -38,7 +38,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Game alias | An old game id that the platform (Pulse) still accepts and maps to the current one (`GAME_ALIASES`, `whitecap` -> `white-cap`); removed once all installed builds use the new id (ADR 0008). |
 | Game id | The repository name of a game, lowercase `white-<name>` (`white-cap`, `white-lie`, `white-glove`, `white-shift`, `white-tally`, `white-sum`, `white-drift`, `white-maze`); first part of a puzzle game's seed texts and the id of a game on the platform (ADR 0008). |
 | Hook | A virtual function of a kit base class that a game overrides (`_load_day`, `_generate`, `_draw_tile_face`, ...). |
-| Host project | A throw-away Godot project that contains the kit at `addons/white_kit`, used to run the kit's own tests. |
+| Host project | A throw-away Godot project that contains the kit at `addons/potion`, used to run the kit's own tests. |
 | Kit version | The semantic version in `VERSION` and `WhiteKit.VERSION`; released as tag `v<version>`. |
 | Local check (`tools/check.sh`) | A repository's script with the CI test steps, run through `steef-wt test <map> test` (design 16.16). |
 | Level | One of the puzzles of a daily or practice set: easy (0), medium (1), hard (2). |

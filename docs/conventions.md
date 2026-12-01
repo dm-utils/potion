@@ -7,7 +7,7 @@ are in `docs/adr/`.
 
 - Godot 4.7.2, GDScript only. The version is pinned for the whole series in `ci/setup-godot/action.yml`. The test
   runner needs Godot 4.5 or later from kit 0.2.0 on (ADR 0005).
-- The repository root is the addon root, installed in games at `res://addons/white_kit/` (fixed path). There is no
+- The repository root is the addon root, installed in games at `res://addons/potion/` (fixed path). There is no
   `project.godot` and no `plugin.cfg` in the repository.
 
 | Folder | Content |
@@ -97,7 +97,7 @@ are in `docs/adr/`.
 - Run the kit tests locally with the host project (the script imports first):
 
 ```bash
-tools/kit_host.sh            # creates build/host, imports, runs res://addons/white_kit/tests/run_kit_tests.tscn
+tools/kit_host.sh            # creates build/host, imports, runs res://addons/potion/tests/run_kit_tests.tscn
 ```
 
 - The runner prints `tests: N passed, M failed` and exits with code 1 on any failure. `--min-checks=N` makes it fail
@@ -118,20 +118,20 @@ tools/kit_host.sh            # creates build/host, imports, runs res://addons/wh
   (`OS.execute(OS.get_executable_path(), ...)`), not by calling `quit`.
 - View input is tested by passing constructed `InputEventMouseButton`, `InputEventMouseMotion` and `InputEventKey`
   events to the view's `_gui_input` or `key_move` directly; no real window is needed.
-- Tests that write files use names under `user://` starting with `white_kit_test_` and delete them afterwards; they
+- Tests that write files use names under `user://` starting with `potion_test_` and delete them afterwards; they
   never touch `user://progress.json`, because the kit tests also run inside games.
 - Reference vectors: CI compares `tools/rng_vectors.gd` with `tools/reference/white_rng.py` line by line.
 
 ## Screenshots
 
 - A game lists its debug screenshots in `tools/shots.txt` (design 14.5); CI runs them with
-  `addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots` and uploads them as artifact `shots`.
+  `addons/potion/tools/shots.sh run . tools/shots.txt build/shots` and uploads them as artifact `shots`.
   Screenshots are never committed.
 - Before a game updates its kit pin, compare its screenshots under both versions (needs `xvfb-run` and `godot` on the
   path, and a clean submodule):
 
 ```bash
-addons/white_kit/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
+addons/potion/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
 ```
 
   Exit code 0 means every shot is pixel-identical. Otherwise the output names the differing shots with pixel count and
@@ -173,19 +173,19 @@ addons/white_kit/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
 ## Using the kit in a game
 
 ```bash
-git submodule add https://github.com/dm-utils/white-kit.git addons/white_kit
-git -C addons/white_kit checkout v0.2.0      # v0.3.0 once released, for games that use WhiteTileView
-git add .gitmodules addons/white_kit
+git submodule add https://github.com/dm-utils/potion.git addons/potion
+git -C addons/potion checkout v0.2.0      # v0.3.0 once released, for games that use WhiteTileView
+git add .gitmodules addons/potion
 ```
 
 - Clone a game with `git clone --recurse-submodules`, or run `git submodule update --init` after a plain clone.
-- Export preset: add `addons/white_kit/tests/*,addons/white_kit/tools/*` to `exclude_filter`.
+- Export preset: add `addons/potion/tests/*,addons/potion/tools/*` to `exclude_filter`.
 - CI: copy `templates/ci.yml` to `.github/workflows/ci.yml` and set `MIN_CHECKS` to the game's own check count.
 - Local check: copy `templates/check.sh` (from 0.5.0) to `tools/check.sh`; `config/checks.tsv` in steef-ai has a row
   `white-<name>	test	flock -o -w 900 "$HOME/.cache/godot-white-<name>.lock" timeout 900 bash tools/check.sh`.
-- Update: `git -C addons/white_kit fetch --tags && git -C addons/white_kit checkout v<new>`, take the kit threshold
+- Update: `git -C addons/potion fetch --tags && git -C addons/potion checkout v<new>`, take the kit threshold
   from the new `templates/ci.yml`, run the game tests and the before/after screenshot comparison, commit
-  `chore: update White Kit to v<new>`.
+  `chore: update Potion to v<new>`.
 - Untrusted dates (arguments, files) are checked with `WhiteDaily.is_date` before `number` or `add_days`.
 - A grid game's board view extends `WhiteTileView` and sets its look in `_init()`; a game's screen returns 720 from
   `_max_content_width()` and true from `_use_safe_area()` unless its design says otherwise.
