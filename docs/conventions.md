@@ -150,7 +150,7 @@ addons/potion/tools/shots.sh before-after . tools/shots.txt v<old> v<new>
 - Player choices (theme, numbers, motion) go to `user://settings.json` (`WhiteSettings` from 0.5.0), never into the
   progress file.
 - `icon.svg` has the foreground marker `<!-- foreground -->` exactly once (design 16.7); platform icons are always
-  regenerated with the icon tools, never edited by hand.
+  rebuilt by the icon tools, never edited by hand.
 - Each theme has a `boot` colour; splash, clear colour, launch screen and web page use the default theme's (16.13).
 - Explanatory texts name things, not colours (16.14).
 - Ambient animation is drawn only, deterministic, and off under `--shot` and with motion off (16.15).
