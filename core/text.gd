@@ -22,6 +22,13 @@ const BASE := {
 		"hint": "Los de puzzel op in zo min mogelijk zetten.",
 		"share_line": "White #%d · %s zetten (par %s)",
 		"lang": "EN",
+		"options": "Opties",
+		"theme": "Thema: %s",
+		"numbers_on": "Cijfers: aan",
+		"numbers_off": "Cijfers: uit",
+		"motion_on": "Beweging: aan",
+		"motion_off": "Beweging: uit",
+		"close": "Sluiten",
 	},
 	"en": {
 		"levels": ["Easy", "Medium", "Hard"],
@@ -41,6 +48,13 @@ const BASE := {
 		"hint": "Solve the puzzle in as few moves as you can.",
 		"share_line": "White #%d · %s moves (par %s)",
 		"lang": "NL",
+		"options": "Options",
+		"theme": "Theme: %s",
+		"numbers_on": "Numbers: on",
+		"numbers_off": "Numbers: off",
+		"motion_on": "Motion: on",
+		"motion_off": "Motion: off",
+		"close": "Close",
 	},
 }
 

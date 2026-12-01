@@ -428,14 +428,10 @@ func _apply(p: Dictionary, sec: float) -> void:
 
 # --- drawing -----------------------------------------------------------------------------------------------------
 
-func _draw() -> void:
-	if not has_board():
-		return
-	var lay := layout(size, grid_w, grid_h, fit)
-	var cell: float = lay.cell
-	cell_px = cell
-	var o: Vector2 = lay.origin + _nudge_offset()
-	var grid := Vector2(grid_w, grid_h) * cell
+## Rim and grid lines of the board in rect (origin and size of the cell grid); a game may draw its own board.
+func _draw_board(rect: Rect2, cell: float) -> void:
+	var o := rect.position
+	var grid := rect.size
 	var rim := cell * 0.1
 	_box.bg_color = board_color
 	_box.set_corner_radius_all(int(cell * tile_radius))
@@ -444,6 +440,16 @@ func _draw() -> void:
 		draw_line(o + Vector2(x * cell, 0), o + Vector2(x * cell, grid.y), grid_color, 2.0)
 	for y in range(1, grid_h):
 		draw_line(o + Vector2(0, y * cell), o + Vector2(grid.x, y * cell), grid_color, 2.0)
+
+
+func _draw() -> void:
+	if not has_board():
+		return
+	var lay := layout(size, grid_w, grid_h, fit)
+	var cell: float = lay.cell
+	cell_px = cell
+	var o: Vector2 = lay.origin + _nudge_offset()
+	_draw_board(Rect2(o, Vector2(grid_w, grid_h) * cell), cell)
 	for i in _state.size():
 		if _state[i] != 0 and not _is_tile(_state[i]):
 			_draw_static(_cell_rect(i, o, cell), _state[i])

@@ -13,11 +13,11 @@ are in `docs/adr/`.
 | Folder | Content |
 |---|---|
 | `core/` | Day, seed, random generator, puzzle store, rules interface, attempt, progress file, texts, formatting. No scenes, no nodes, no input, no rendering. Only `WhiteProgress` touches `user://`, and only the path it is given. |
-| `ui/` | Theme, widget factory, the shared day screen and (0.3.0) the safe area helper and the tile view base class. Depends on `core/`, never the other way round. |
-| `tools/` | Headless scripts (`extends SceneTree`): the precompute skeleton, the reference vector printer, the screenshot comparison (0.3.0); shell scripts: the local host script and the screenshot tool (0.3.0); the Python reference. |
-| `tests/` | Kit test runner, suites and fixtures. Excluded from every game's export. |
+| `ui/` | Theme, widget factory, the shared day screen and (0.3.0) the safe area helper and the tile view base class; (0.5.0) art helpers, options panel and shot capture. Depends on `core/`, never the other way round. |
+| `tools/` | Headless scripts (`extends SceneTree`): the precompute skeleton, the reference vector printer, the screenshot comparison (0.3.0); shell scripts: the local host script and the screenshot tool (0.3.0); the Python reference; (0.5.0) `app_icons.gd` (icon rendering, games `preload` it) and `check.sh` (local check). |
+| `tests/` | Kit test runner, suites and fixtures; `platform_checks.gd` (0.5.0) is shared with the games' icon and boot tests. Excluded from every game's export. |
 | `ci/` | Composite GitHub Actions used by games and by the kit's own CI. Has a `.gdignore`. |
-| `templates/` | Game workflow template and the host project for the kit's tests. Has a `.gdignore`. |
+| `templates/` | Game workflow template, local check script (`check.sh`, copy to a game's `tools/`) and the host project for the kit's tests. Has a `.gdignore`. |
 | `docs/` | Design, conventions, glossary, ADRs. Has a `.gdignore`. |
 | `build/` | Local output (host project). Ignored by git. |
 
