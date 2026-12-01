@@ -1,8 +1,8 @@
 extends RefCounted
 ## Release 0.4.0: progress format 2 with solved_at, unknown keys kept (design 5.8, ADR 0009, Pulse AC-S1 to AC-S5).
 
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
-const Counter := preload("res://addons/white_kit/tests/fixtures/counter_rules.gd")
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
+const Counter := preload("res://addons/potion/tests/fixtures/counter_rules.gd")
 const DAY := "2026-11-17"
 const AT := 1794929100
 var LANGS := PackedStringArray(["nl", "en"])

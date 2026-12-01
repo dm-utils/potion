@@ -2,10 +2,10 @@ extends WhiteDayScreen
 ## Fixture game screen: counter rules, a plain Control as view, fixture puzzle files, its own save file.
 ## Flags are set before the node enters the tree.
 
-const Counter := preload("res://addons/white_kit/tests/fixtures/counter_rules.gd")
-const TileViewFixture := preload("res://addons/white_kit/tests/fixtures/tile_view_fixture.gd")
-const DIR := "res://addons/white_kit/tests/fixtures/"
-const SAVE := "user://white_kit_test_progress.json"
+const Counter := preload("res://addons/potion/tests/fixtures/counter_rules.gd")
+const TileViewFixture := preload("res://addons/potion/tests/fixtures/tile_view_fixture.gd")
+const DIR := "res://addons/potion/tests/fixtures/"
+const SAVE := "user://potion_test_progress.json"
 
 var final_practice := false
 var practice_only := false

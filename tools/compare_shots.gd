@@ -1,6 +1,6 @@
 extends SceneTree
 ## Compares two folders of screenshots by name.
-## godot --headless --path <project> -s res://addons/white_kit/tools/compare_shots.gd -- --a=<dir> --b=<dir> [--diff=<dir>]
+## godot --headless --path <project> -s res://addons/potion/tools/compare_shots.gd -- --a=<dir> --b=<dir> [--diff=<dir>]
 ## Exit 0 when every name is the same, 1 when any differs, 2 on bad arguments.
 
 

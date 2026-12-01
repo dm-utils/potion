@@ -1,4 +1,4 @@
-extends "res://addons/white_kit/tests/fixtures/counter_rules.gd"
+extends "res://addons/potion/tests/fixtures/counter_rules.gd"
 ## Same game with three-character tokens ("A1U", "A1D").
 
 

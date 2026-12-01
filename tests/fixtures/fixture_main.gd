@@ -1,4 +1,4 @@
-extends "res://addons/white_kit/tests/fixtures/fixture_screen.gd"
+extends "res://addons/potion/tests/fixtures/fixture_screen.gd"
 ## Main scene of the host project: the fixture screen with the tile view, for the screenshot smoke test.
 
 

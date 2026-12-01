@@ -31,20 +31,20 @@ jobs:
 
       - name: Kit pin (the submodule must be exactly the release tag)
         run: |
-          v=$(cat addons/white_kit/VERSION)
-          git -C addons/white_kit fetch --depth=1 origin "refs/tags/v$v:refs/tags/v$v"
-          tagged=$(git -C addons/white_kit rev-parse "v$v^{commit}")
-          head=$(git -C addons/white_kit rev-parse HEAD)
-          if [ "$tagged" != "$head" ]; then echo "::error::addons/white_kit is not at tag v$v"; exit 1; fi
-          echo "White Kit v$v" >> "$GITHUB_STEP_SUMMARY"
+          v=$(cat addons/potion/VERSION)
+          git -C addons/potion fetch --depth=1 origin "refs/tags/v$v:refs/tags/v$v"
+          tagged=$(git -C addons/potion rev-parse "v$v^{commit}")
+          head=$(git -C addons/potion rev-parse HEAD)
+          if [ "$tagged" != "$head" ]; then echo "::error::addons/potion is not at tag v$v"; exit 1; fi
+          echo "Potion v$v" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: ./addons/white_kit/ci/setup-godot
+      - uses: ./addons/potion/ci/setup-godot
 
       - name: Import project
         run: timeout 600 godot --headless --path . --import
 
       - name: Kit tests
-        run: timeout 300 godot --headless --path . res://addons/white_kit/tests/run_kit_tests.tscn -- --min-checks=1064
+        run: timeout 300 godot --headless --path . res://addons/potion/tests/run_kit_tests.tscn -- --min-checks=1064
 
       - name: Game tests
         run: timeout 300 godot --headless --path . res://tests/run_tests.tscn -- --min-checks=${{ env.MIN_CHECKS }}
@@ -53,7 +53,7 @@ jobs:
         if: hashFiles('tools/shots.txt') != ''
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
-          addons/white_kit/tools/shots.sh run . tools/shots.txt build/shots
+          addons/potion/tools/shots.sh run . tools/shots.txt build/shots
 
       - uses: actions/upload-artifact@v7
         if: always() && hashFiles('tools/shots.txt') != ''

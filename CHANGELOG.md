@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Renamed White Kit to Potion: repository `dm-utils/potion`, addon folder `addons/potion` (was `addons/white_kit`); docs, templates and tools follow. Class names are unchanged. Games update the submodule path in their migration to 0.5.0.
+
 ## 0.4.0
 
 Progress file format 2 (design 5.8, 6.3, section 15; ADR 0009). Files of 0.3.0 load unchanged.

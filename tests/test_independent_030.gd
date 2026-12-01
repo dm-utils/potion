@@ -4,8 +4,8 @@ extends RefCounted
 ## Board 4x3 in a view of 400x300 (cell 90, origin 20,15), y up: cell 8 9 10 11 / 4 5 6 7 / 0 1 2 3.
 ## Values: 0 empty, 1 block, 2 and 3 tiles.
 
-const View := preload("res://addons/white_kit/tests/fixtures/tile_view_fixture.gd")
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
+const View := preload("res://addons/potion/tests/fixtures/tile_view_fixture.gd")
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
 const BOARD := [2, 2, 0, 0, 0, 3, 1, 0, 0, 0, 0, 3]
 const CELL := 90.0
 const ORIGIN := Vector2(20, 15)
@@ -702,7 +702,7 @@ func _screen() -> void:
 
 func _sh(args: Array, env := "") -> Dictionary:
 	var out := []
-	var sh := ProjectSettings.globalize_path("res://addons/white_kit/tools/shots.sh")
+	var sh := ProjectSettings.globalize_path("res://addons/potion/tools/shots.sh")
 	var cmd := "%s bash '%s' %s 2>&1" % [env, sh, " ".join(args.map(func(a: String) -> String: return "'" + a + "'"))]
 	var code := OS.execute("bash", ["-c", cmd], out, true)
 	return {"code": code, "out": "".join(out)}
@@ -710,7 +710,7 @@ func _sh(args: Array, env := "") -> Dictionary:
 
 func _shots_script() -> void:
 	var project := ProjectSettings.globalize_path("res://")
-	var tmp := ProjectSettings.globalize_path("user://white_kit_ind030")
+	var tmp := ProjectSettings.globalize_path("user://potion_ind030")
 	DirAccess.make_dir_recursive_absolute(tmp)
 	var r := _sh(["run", project, tmp.path_join("missing.txt"), tmp.path_join("out")])
 	_check.call(r.code == 2 and r.out.contains("cannot read"), "ind030 shots.sh run: an unreadable scenario file exits 2: %s" % r.out)

@@ -2,8 +2,8 @@ extends RefCounted
 ## Retest of 0.2.0 (independent): practice-only edge cases, runner child processes, range_int equivalence with the
 ## 0.1.0 formula, date handling against own calendar maths, threshold files.
 
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
-const FIX := "res://addons/white_kit/tests/fixtures/"
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
+const FIX := "res://addons/potion/tests/fixtures/"
 const MAX_I := 9223372036854775807
 const MIN_I := -9223372036854775808
 
@@ -234,7 +234,7 @@ func _dates_no_engine_output() -> void:
 # --- B7 -------------------------------------------------------------------------------------------------------------
 
 func _thresholds() -> void:
-	var root := "res://addons/white_kit/"
+	var root := "res://addons/potion/"
 	var thresholds := {}
 	for f in [".github/workflows/ci.yml", "templates/ci.yml"]:
 		var txt := FileAccess.get_file_as_string(root + f)

@@ -1,7 +1,7 @@
 extends RefCounted
 
-const Counter := preload("res://addons/white_kit/tests/fixtures/counter_rules.gd")
-const Wide := preload("res://addons/white_kit/tests/fixtures/wide_rules.gd")
+const Counter := preload("res://addons/potion/tests/fixtures/counter_rules.gd")
+const Wide := preload("res://addons/potion/tests/fixtures/wide_rules.gd")
 
 
 func _make(record: String, mode: int, rules: WhiteRules = null) -> WhiteAttempt:

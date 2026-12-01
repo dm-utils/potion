@@ -1,13 +1,13 @@
 extends RefCounted
 ## tools/compare_shots.gd and tools/shots.sh as child processes (design 14.5)
 
-const TOOL := "res://addons/white_kit/tools/compare_shots.gd"
+const TOOL := "res://addons/potion/tools/compare_shots.gd"
 
 var _check: Callable
 
 
 func _dir(name: String) -> String:
-	var d := ProjectSettings.globalize_path("user://white_kit_test_shots_" + name)
+	var d := ProjectSettings.globalize_path("user://potion_test_shots_" + name)
 	DirAccess.make_dir_recursive_absolute(d)
 	return d
 
@@ -85,9 +85,9 @@ func _compare_cases(a: String, b: String, diff: String) -> void:
 
 
 func _script_cases() -> void:
-	var sh := ProjectSettings.globalize_path("res://addons/white_kit/tools/shots.sh")
-	var scen := ProjectSettings.globalize_path("user://white_kit_test_shots_scenarios.txt")
-	var out_dir := ProjectSettings.globalize_path("user://white_kit_test_shots_out")
+	var sh := ProjectSettings.globalize_path("res://addons/potion/tools/shots.sh")
+	var scen := ProjectSettings.globalize_path("user://potion_test_shots_scenarios.txt")
+	var out_dir := ProjectSettings.globalize_path("user://potion_test_shots_out")
 	var project := ProjectSettings.globalize_path("res://")
 	var cases := {
 		"Bad_Name 720x1280 --practice\n": true,

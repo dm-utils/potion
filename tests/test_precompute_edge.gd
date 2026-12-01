@@ -2,13 +2,13 @@ extends RefCounted
 ## Merge edge cases of the precompute tool, run as a child Godot process like a game's build script: a published day
 ## is never changed, damaged inputs leave the data file alone.
 
-const GEN := "res://addons/white_kit/tests/fixtures/generator.gd"
+const GEN := "res://addons/potion/tests/fixtures/generator.gd"
 
 var _check: Callable
 
 
 func _path(name: String) -> String:
-	return ProjectSettings.globalize_path("user://white_kit_test_edge_" + name)
+	return ProjectSettings.globalize_path("user://potion_test_edge_" + name)
 
 
 func _exec(args: Array) -> Dictionary:

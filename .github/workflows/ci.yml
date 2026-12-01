@@ -23,23 +23,23 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          path: host/addons/white_kit
+          path: host/addons/potion
 
       - name: Host project
-        run: cp host/addons/white_kit/templates/host/project.godot host/project.godot
+        run: cp host/addons/potion/templates/host/project.godot host/project.godot
 
-      - uses: ./host/addons/white_kit/ci/setup-godot
+      - uses: ./host/addons/potion/ci/setup-godot
 
       - name: Import
         run: timeout 600 godot --headless --path host --import
 
       - name: Kit tests
-        run: timeout 300 godot --headless --path host res://addons/white_kit/tests/run_kit_tests.tscn -- --min-checks=1064
+        run: timeout 300 godot --headless --path host res://addons/potion/tests/run_kit_tests.tscn -- --min-checks=1064
 
       - name: Screenshot tool smoke test (two runs of the fixture scenarios must be identical)
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null
-          kit=host/addons/white_kit
+          kit=host/addons/potion
           $kit/tools/shots.sh run host $kit/tests/fixtures/shots.txt build/a
           $kit/tools/shots.sh run host $kit/tests/fixtures/shots.txt build/b
           $kit/tools/shots.sh compare host build/a build/b
@@ -47,12 +47,12 @@ jobs:
       - name: Reference vectors (Godot against the Python reference)
         run: |
           pick='^(fnv|seed|state|u32|int|float) '
-          timeout 120 godot --headless --path host -s res://addons/white_kit/tools/rng_vectors.gd | grep -E "$pick" > godot.txt
-          python3 -I host/addons/white_kit/tools/reference/white_rng.py > python.txt
+          timeout 120 godot --headless --path host -s res://addons/potion/tools/rng_vectors.gd | grep -E "$pick" > godot.txt
+          python3 -I host/addons/potion/tools/reference/white_rng.py > python.txt
           diff godot.txt python.txt
 
       - name: Determinism (no engine random in core/ and tools/)
-        working-directory: host/addons/white_kit
+        working-directory: host/addons/potion
         run: |
           if grep -rnE 'RandomNumberGenerator|randi\(|randf\(|randomize\(' core tools --include='*.gd'; then
             echo "::error::engine random used in core/ or tools/"; exit 1
@@ -60,6 +60,6 @@ jobs:
 
       - name: Tag matches VERSION
         if: github.ref_type == 'tag'
-        working-directory: host/addons/white_kit
+        working-directory: host/addons/potion
         run: |
           test "$GITHUB_REF_NAME" = "v$(cat VERSION)" || { echo "::error::tag $GITHUB_REF_NAME does not match VERSION $(cat VERSION)"; exit 1; }

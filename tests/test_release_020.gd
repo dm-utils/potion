@@ -1,8 +1,8 @@
 extends RefCounted
 ## 0.2.0: practice-only hook, runner counting script errors, range_int overflow, invalid dates.
 
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
-const FIX := "res://addons/white_kit/tests/fixtures/"
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
+const FIX := "res://addons/potion/tests/fixtures/"
 
 var _check: Callable
 var _node: Node

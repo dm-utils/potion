@@ -1,6 +1,6 @@
 extends SceneTree
 ## Prints reference vectors of WhiteSeed and WhiteRng; same lines as tools/reference/white_rng.py.
-##   godot --headless --path <host> -s res://addons/white_kit/tools/rng_vectors.gd
+##   godot --headless --path <host> -s res://addons/potion/tools/rng_vectors.gd
 
 const SEEDS := [0, 1, -1, null] # null = fnv1a64("white-kit")
 const TEXTS := ["", "a", "foobar", "white-shift|2026-11-17|2", "ë€\U01d11e"]

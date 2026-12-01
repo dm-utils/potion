@@ -1,12 +1,12 @@
-; Host project for the White Kit tests (copied next to addons/white_kit by tools/kit_host.sh and by CI).
+; Host project for the Potion tests (copied next to addons/potion by tools/kit_host.sh and by CI).
 
 config_version=5
 
 [application]
 
-config/name="White Kit host"
+config/name="Potion host"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-run/main_scene="res://addons/white_kit/tests/fixtures/fixture_main.tscn"
+run/main_scene="res://addons/potion/tests/fixtures/fixture_main.tscn"
 
 [display]
 
