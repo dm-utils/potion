@@ -2,7 +2,7 @@ extends RefCounted
 ## WhiteTileView (design 14.4). Board 4x3, y up: values 0 empty, 1 block, 2 and 3 tiles.
 ## cell:  8  9 10 11 / 4  5  6  7 / 0  1  2  3
 
-const View := preload("res://addons/white_kit/tests/fixtures/tile_view_fixture.gd")
+const View := preload("res://addons/potion/tests/fixtures/tile_view_fixture.gd")
 const VALUES := [2, 0, 3, 0, 0, 1, 0, 2, 3, 3, 0, 1]
 const CELL := 90.0 ## in a view of 400x300 with fit 0.3
 const ORIGIN := Vector2(20, 15)

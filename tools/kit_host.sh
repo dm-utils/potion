@@ -10,7 +10,7 @@ mkdir -p "$root/build"
 touch "$root/build/.gdignore"
 mkdir -p "$host/addons"
 cp "$root/templates/host/project.godot" "$host/project.godot"
-ln -sfn "$root" "$host/addons/white_kit"
+ln -sfn "$root" "$host/addons/potion"
 
 timeout 600 godot --headless --path "$host" --import
-timeout 300 godot --headless --path "$host" res://addons/white_kit/tests/run_kit_tests.tscn "${@:2}"
+timeout 300 godot --headless --path "$host" res://addons/potion/tests/run_kit_tests.tscn "${@:2}"

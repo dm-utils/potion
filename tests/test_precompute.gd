@@ -1,13 +1,13 @@
 extends RefCounted
 ## Runs the fixture generator as a child Godot process, like a game's build script, and checks files and exit codes.
 
-const GEN := "res://addons/white_kit/tests/fixtures/generator.gd"
+const GEN := "res://addons/potion/tests/fixtures/generator.gd"
 
 var _check: Callable
 
 
 func _path(name: String) -> String:
-	return ProjectSettings.globalize_path("user://white_kit_test_" + name)
+	return ProjectSettings.globalize_path("user://potion_test_" + name)
 
 
 func _exec(args: Array) -> Dictionary:

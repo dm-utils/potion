@@ -1,6 +1,6 @@
 extends RefCounted
 
-const DIR := "res://addons/white_kit/tests/fixtures/"
+const DIR := "res://addons/potion/tests/fixtures/"
 
 
 func _tag(d: Dictionary) -> Dictionary:

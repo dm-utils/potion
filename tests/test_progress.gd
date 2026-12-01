@@ -1,6 +1,6 @@
 extends RefCounted
 
-const PATH := "user://white_kit_test_progress_file.json"
+const PATH := "user://potion_test_progress_file.json"
 var LANGS := PackedStringArray(["nl", "en"])
 
 
@@ -37,7 +37,7 @@ func run(check: Callable, _node: Node) -> void:
 	check.call(m.days.c[3] == {"record": "R", "time_ms": 0, "solved": false}, "negative time becomes 0")
 	check.call(WhiteProgress.sanitize({"days": {"a": [{"record": "U", "time_ms": 12}]}}, LANGS, "nl").days.a[0].time_ms == 0, "integer-typed time is not trusted")
 
-	check.call(WhiteProgress.read("user://white_kit_test_missing.json", LANGS, "nl") == empty, "a missing file is the empty structure")
+	check.call(WhiteProgress.read("user://potion_test_missing.json", LANGS, "nl") == empty, "a missing file is the empty structure")
 	_write("not json")
 	check.call(WhiteProgress.read(PATH, LANGS, "nl") == empty, "a non-JSON file is the empty structure")
 	_write("[1]")
@@ -48,5 +48,5 @@ func run(check: Callable, _node: Node) -> void:
 	var back := WhiteProgress.read(PATH, LANGS, "nl")
 	check.call(back == data, "write then read round-trips")
 	check.call(WhiteProgress.entry("U", 5, true) == {"record": "U", "time_ms": 5, "solved": true}, "entry fields")
-	check.call(not WhiteProgress.write("user://white_kit_no_such_dir/x.json", data), "write to an impossible path is false")
+	check.call(not WhiteProgress.write("user://potion_no_such_dir/x.json", data), "write to an impossible path is false")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

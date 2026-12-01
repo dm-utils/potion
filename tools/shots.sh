@@ -62,7 +62,7 @@ compare() {
 		mkdir -p "$4"
 		diff=("--diff=$(abs "$4")")
 	fi
-	timeout 300 "$GODOT" --headless --path "$project" -s res://addons/white_kit/tools/compare_shots.gd -- \
+	timeout 300 "$GODOT" --headless --path "$project" -s res://addons/potion/tools/compare_shots.gd -- \
 		"--a=$a" "--b=$b" "${diff[@]}"
 }
 
@@ -78,7 +78,7 @@ before_after() {
 		cp "${BASH_SOURCE[0]}" "$tmp/shots.sh"
 		WHITE_SHOTS_COPY=1 exec bash "$tmp/shots.sh" before-after "$project" "$scen" "$old" "${4:-}"
 	fi
-	kit="$project/addons/white_kit"
+	kit="$project/addons/potion"
 	if [ -n "$(git -C "$kit" status --porcelain)" ]; then
 		echo "kit has local changes" >&2
 		exit 2

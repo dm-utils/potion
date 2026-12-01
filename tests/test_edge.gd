@@ -2,9 +2,9 @@ extends RefCounted
 ## Edge cases and properties: attempt replay with random action sequences in both modes and both token widths,
 ## damaged progress input, text registration with other languages, damaged progress files on the shared screen.
 
-const Counter := preload("res://addons/white_kit/tests/fixtures/counter_rules.gd")
-const Wide := preload("res://addons/white_kit/tests/fixtures/wide_rules.gd")
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
+const Counter := preload("res://addons/potion/tests/fixtures/counter_rules.gd")
+const Wide := preload("res://addons/potion/tests/fixtures/wide_rules.gd")
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
 
 var _check: Callable
 var _node: Node
@@ -157,7 +157,7 @@ func _progress_input() -> void:
 		many["2027-01-%d" % i] = [{"record": "U", "time_ms": 1.0}]
 	_check.call(WhiteProgress.sanitize({"days": many}, LANGS, "nl").days.size() == 2000, "many days are kept")
 
-	var path := "user://white_kit_test_progress_edge.json"
+	var path := "user://potion_test_progress_edge.json"
 	var cases := {"": "an empty file", "  \n": "a blank file", "null": "JSON null", "\"text\"": "a JSON string", "123": "a JSON number",
 		"{\"days\":{\"a\":[{\"rec": "a truncated file", "{\"days\":{\"a\":[]}}garbage": "trailing garbage", "﻿{}": "a byte order mark",
 		"[".repeat(2000): "very deep nesting", "{\"lang\":\"en\"}": "only a language"}

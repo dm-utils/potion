@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
 
 var _check: Callable
 var _node: Node

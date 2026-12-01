@@ -1,7 +1,7 @@
 extends RefCounted
 ## Release 0.3.0: screen hooks, frozen shot clock, versions and thresholds (design 14.2, 14.6)
 
-const Screen := preload("res://addons/white_kit/tests/fixtures/fixture_screen.gd")
+const Screen := preload("res://addons/potion/tests/fixtures/fixture_screen.gd")
 
 var _check: Callable
 var _node: Node
@@ -106,7 +106,7 @@ func _frozen_clock() -> void:
 func _versions() -> void:
 	var v := Array(WhiteKit.VERSION.split(".")).map(func(p: String) -> int: return int(p))
 	_check.call(v[0] > 0 or v[1] >= 3, "kit version is 0.3.0 or later (%s)" % WhiteKit.VERSION)
-	var root := "res://addons/white_kit/"
+	var root := "res://addons/potion/"
 	var rx := RegEx.create_from_string("run_kit_tests\\.tscn -- --min-checks=(\\d+)")
 	var kit := rx.search(FileAccess.get_file_as_string(root + ".github/workflows/ci.yml"))
 	var tpl := rx.search(FileAccess.get_file_as_string(root + "templates/ci.yml"))
