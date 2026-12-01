@@ -20,7 +20,7 @@ var _node: Node
 
 
 ## Fake icon scripts of a game: the platform checks take any script with these members.
-class FakeIos extends RefCounted:
+class Release050FakeIos extends RefCounted:
 	const SIZES: Array[int] = [20, 60, 180]
 	const DIR := "user://potion_test_050/ios"
 	const BLANK := "user://potion_test_050/ios/blank.png"
@@ -31,7 +31,7 @@ class FakeIos extends RefCounted:
 		return AppIcons.render(svg, n)
 
 
-class FakeAndroid extends RefCounted:
+class Release050FakeAndroid extends RefCounted:
 	const MAIN := "user://potion_test_050/android/icon_192.png"
 	const FOREGROUND := "user://potion_test_050/android/fg.png"
 	const BACKGROUND := "user://potion_test_050/android/bg.png"
@@ -119,7 +119,7 @@ func _args() -> void:
 
 # --- WhiteArt ----------------------------------------------------------------------------------------------------
 
-class Canvas extends Control:
+class Release050Canvas extends Control:
 	var colors := {"side": Color.BLUE, "shadow": Color(0, 0, 0, 0.3), "badge": Color.RED, "badge_text": Color.WHITE}
 	var tops: Array[Rect2] = []
 	var drawn := 0
@@ -168,7 +168,7 @@ func _art() -> void:
 	WhiteArt.style_label(l, colors, "side")
 	_check.call(l.get_theme_color("font_color") == Color.BLUE, "art: style_label sets the font colour")
 	l.free()
-	var c := Canvas.new()
+	var c := Release050Canvas.new()
 	c.size = Vector2(200, 200)
 	_node.add_child(c)
 	await _node.get_tree().process_frame
@@ -295,7 +295,7 @@ func _app_icons() -> void:
 
 # --- WhitePlatformChecks -----------------------------------------------------------------------------------------
 
-class Collector extends RefCounted:
+class Release050Collector extends RefCounted:
 	var results: Array = []
 
 	func add(ok: bool, what: String) -> void:
@@ -306,16 +306,16 @@ class Collector extends RefCounted:
 
 
 func _write_icons(svg: String) -> void:
-	FakeIos.svg = svg
-	FakeAndroid.svg = svg
-	for n in FakeIos.SIZES:
-		FakeIos.render(n).save_png("%s/icon_%d.png" % [FakeIos.DIR, n])
-	var blank := Image.create(FakeIos.BLANK_SIZE, FakeIos.BLANK_SIZE, false, Image.FORMAT_RGBA8)
+	Release050FakeIos.svg = svg
+	Release050FakeAndroid.svg = svg
+	for n in Release050FakeIos.SIZES:
+		Release050FakeIos.render(n).save_png("%s/icon_%d.png" % [Release050FakeIos.DIR, n])
+	var blank := Image.create(Release050FakeIos.BLANK_SIZE, Release050FakeIos.BLANK_SIZE, false, Image.FORMAT_RGBA8)
 	blank.fill(Color(0, 0, 0, 0))
-	blank.save_png(FakeIos.BLANK)
-	FakeAndroid.main_icon().save_png(FakeAndroid.MAIN)
-	FakeAndroid.foreground().save_png(FakeAndroid.FOREGROUND)
-	FakeAndroid.background().save_png(FakeAndroid.BACKGROUND)
+	blank.save_png(Release050FakeIos.BLANK)
+	Release050FakeAndroid.main_icon().save_png(Release050FakeAndroid.MAIN)
+	Release050FakeAndroid.foreground().save_png(Release050FakeAndroid.FOREGROUND)
+	Release050FakeAndroid.background().save_png(Release050FakeAndroid.BACKGROUND)
 
 
 func _platform_checks() -> void:
@@ -325,46 +325,46 @@ func _platform_checks() -> void:
 	f.close()
 	Platform.icon_path = icon
 	_write_icons(MARKED)
-	var c := Collector.new()
-	Platform.icons_ios(c.add, FakeIos)
+	var c := Release050Collector.new()
+	Platform.icons_ios(c.add, Release050FakeIos)
 	_check.call(c.results.size() == 3 and c.failed().is_empty(), "platform: iOS checks pass on fresh icons (%s)" % str(c.failed()))
-	c = Collector.new()
-	Platform.icons_android(c.add, FakeAndroid)
+	c = Release050Collector.new()
+	Platform.icons_android(c.add, Release050FakeAndroid)
 	_check.call(c.results.size() == 8 and c.failed().is_empty(), "platform: Android checks pass on fresh icons (%s)" % str(c.failed()))
 	# stale icon: icon.svg changes, the committed png do not
 	var other := MARKED.replace("#FFFFFF", "#FFCC00")
-	FakeIos.svg = other
-	FakeAndroid.svg = other
+	Release050FakeIos.svg = other
+	Release050FakeAndroid.svg = other
 	f = FileAccess.open(icon, FileAccess.WRITE)
 	f.store_string(other)
 	f.close()
-	c = Collector.new()
-	Platform.icons_ios(c.add, FakeIos)
+	c = Release050Collector.new()
+	Platform.icons_ios(c.add, Release050FakeIos)
 	_check.call(c.failed().size() == 1 and (c.failed()[0][1] as String).contains("equals render"), "platform: stale iOS icons fail the equality check")
-	c = Collector.new()
-	Platform.icons_android(c.add, FakeAndroid)
+	c = Release050Collector.new()
+	Platform.icons_android(c.add, Release050FakeAndroid)
 	_check.call(c.failed().size() == 2, "platform: stale Android icons fail main and foreground (%d)" % c.failed().size())
 	# translucent icon fails the opaque check
 	var holey := MARKED.replace("<rect width=\"128\" height=\"128\" fill=\"url(#g)\"/>", "<rect width=\"100\" height=\"128\" fill=\"#335577\"/>")
 	f = FileAccess.open(icon, FileAccess.WRITE)
 	f.store_string(holey)
 	f.close()
-	FakeIos.svg = holey
-	FakeAndroid.svg = holey
+	Release050FakeIos.svg = holey
+	Release050FakeAndroid.svg = holey
 	_write_icons(holey)
-	c = Collector.new()
-	Platform.icons_ios(c.add, FakeIos)
+	c = Release050Collector.new()
+	Platform.icons_ios(c.add, Release050FakeIos)
 	_check.call(c.failed().size() == 1 and (c.failed()[0][1] as String).contains("opaque at 128"), "platform: an icon with holes fails the opaque check")
-	c = Collector.new()
-	Platform.icons_android(c.add, FakeAndroid)
+	c = Release050Collector.new()
+	Platform.icons_android(c.add, Release050FakeAndroid)
 	_check.call(c.failed().size() == 1 and (c.failed()[0][1] as String).contains("background layer"), "platform: a background with holes fails")
 	# no marker
 	var plain := MARKED.replace("<!-- foreground -->", "")
 	f = FileAccess.open(icon, FileAccess.WRITE)
 	f.store_string(plain)
 	f.close()
-	c = Collector.new()
-	Platform.icons_android(c.add, FakeAndroid)
+	c = Release050Collector.new()
+	Platform.icons_android(c.add, Release050FakeAndroid)
 	_check.call(not c.failed().is_empty() and c.failed().any(func(r: Array) -> bool: return (r[1] as String).contains("marker")),
 			"platform: an icon without marker fails the marker check")
 	Platform.icon_path = "res://icon.svg"
@@ -381,7 +381,7 @@ func _boot_checks() -> void:
 	Platform.presets_path = cfg
 	ProjectSettings.set_setting("application/boot_splash/bg_color", boot)
 	ProjectSettings.set_setting("rendering/environment/defaults/default_clear_color", boot)
-	var c := Collector.new()
+	var c := Release050Collector.new()
 	Platform.boot(c.add, boot)
 	_check.call(c.results.size() == 6 and c.failed().is_empty(), "platform: boot checks pass when all places match (%s)" % str(c.failed()))
 	var cases := {
@@ -391,25 +391,25 @@ func _boot_checks() -> void:
 	}
 	for name: String in cases:
 		_save(cfg, cases[name][0])
-		c = Collector.new()
+		c = Release050Collector.new()
 		Platform.boot(c.add, boot)
 		_check.call(c.failed().size() == 1 and (c.failed()[0][1] as String).contains(cases[name][1]),
 				"platform: a wrong %s colour fails only that check" % name)
 	_save(cfg, _presets("#F4F5F7", "#F4F5F7", "#F4F5F7", "<meta name=\"theme-color\" content=\"#F4F5F7\"><style>body{background:#F4F5F7;color:#F4F5F7}</style>"))
-	c = Collector.new()
+	c = Release050Collector.new()
 	Platform.boot(c.add, boot)
 	_check.call(c.failed().size() == 1, "platform: a third colour in the web include fails")
 	_save(cfg, _presets("#F4F5F7", "#F4F5F7", "#F4F5F7", "<style>body{background:#F4F5F7;border-color:#F4F5F7}</style>"))
-	c = Collector.new()
+	c = Release050Collector.new()
 	Platform.boot(c.add, boot)
 	_check.call(c.failed().size() == 1, "platform: a web include without theme-color fails")
 	ProjectSettings.set_setting("application/boot_splash/bg_color", Color("#1B1F26"))
 	_save(cfg, good)
-	c = Collector.new()
+	c = Release050Collector.new()
 	Platform.boot(c.add, boot)
 	_check.call(c.failed().size() == 1 and (c.failed()[0][1] as String).contains("splash"), "platform: a wrong boot splash fails")
 	ProjectSettings.set_setting("rendering/environment/defaults/default_clear_color", Color("#1B1F26"))
-	c = Collector.new()
+	c = Release050Collector.new()
 	Platform.boot(c.add, boot)
 	_check.call(c.failed().size() == 2, "platform: a wrong clear colour fails too")
 	ProjectSettings.set_setting("application/boot_splash/bg_color", splash)
@@ -442,7 +442,7 @@ func _save(path: String, text: String) -> void:
 
 # --- hooks and shot --------------------------------------------------------------------------------------------
 
-class HookScreen extends "res://addons/potion/tests/fixtures/fixture_screen.gd":
+class Release050HookScreen extends "res://addons/potion/tests/fixtures/fixture_screen.gd":
 	var styled := 0
 	var made := 0
 	var backdrop_index := -1
@@ -456,7 +456,7 @@ class HookScreen extends "res://addons/potion/tests/fixtures/fixture_screen.gd":
 		backdrop_index = backdrop.get_index() if backdrop != null else -1
 
 
-class BoardView extends "res://addons/potion/tests/fixtures/tile_view_fixture.gd":
+class Release050BoardView extends "res://addons/potion/tests/fixtures/tile_view_fixture.gd":
 	var boards: Array = []
 
 	func _draw_board(rect: Rect2, cell: float) -> void:
@@ -464,7 +464,7 @@ class BoardView extends "res://addons/potion/tests/fixtures/tile_view_fixture.gd
 
 
 func _board_hook() -> void:
-	var v := BoardView.new()
+	var v := Release050BoardView.new()
 	v.size = Vector2(400, 300)
 	_node.add_child(v)
 	v.show_cells(4, 3, PackedByteArray([0, 0, 0, 0, 0, 2, 3, 0, 1, 0, 0, 0]))
@@ -495,7 +495,7 @@ func _hooks() -> void:
 	_check.call(true, "hooks: restyle without a game hook is harmless")
 	_node.remove_child(plain)
 	plain.free()
-	var s := HookScreen.new()
+	var s := Release050HookScreen.new()
 	s._debug["date"] = "2026-11-17"
 	_node.add_child(s)
 	_check.call(s.made == 1 and s.backdrop != null, "hooks: _make_backdrop is called once and kept in backdrop")
