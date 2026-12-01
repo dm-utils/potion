@@ -1,7 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
+Shared art, settings and tool helpers (design 16.11; ADR 0011 D3). All additions are backward compatible: a game that
+uses none of them behaves as with 0.4.0. No breaking change.
+
+- `WhiteSettings` (`core/settings.gd`): `user://settings.json` with `theme`, `numbers` and `motion`; `defaults`,
+  `sanitize`, `read` (a damaged file gives defaults without an engine error), `write`. Unknown keys are kept.
+- `WhiteOptionsPanel` (`ui/options_panel.gd`): modal options panel with theme, numbers and motion rows, close button,
+  dimmer, Escape; signals `changed(key, value)` and `closed()`. New kit texts (NL/EN): `options`, `theme`,
+  `numbers_on`, `numbers_off`, `motion_on`, `motion_off`, `close`; a game's own table still wins.
+- `WhiteArt` (`ui/art.gd`): `color`, `draw_depth`, `top_rect`, `draw_badge`, `style_button`, `style_label`,
+  `contrast` (WCAG 2.2), `base_size`, `vgradient`; the colour table is passed in.
+- `WhiteArgs` (`core/args.gd`): `parse` of `--name=value` debug arguments. `WhiteShot` (`ui/shot.gd`): `capture`.
+- `WhiteAppIcons` (`tools/app_icons.gd`, no `class_name`): icon layers split by the marker `<!-- foreground -->`,
+  `render`, `opaque`, `background`, `foreground`, `reach`.
+- `WhitePlatformChecks` (`tests/platform_checks.gd`, no `class_name`): `icons_ios`, `icons_android` and `boot` for the
+  games' export tests.
+- `WhiteDayScreen`: member `backdrop`; hooks `_make_backdrop()` (right above the background rect, index 1) and
+  `_style_screen()` (end of `_build()`); public `restyle()`. `WhiteTileView`: hook `_draw_board(rect, cell)` for the
+  rim and grid.
+- `tools/check.sh` (local check of the kit) and `templates/check.sh` (games). Kit CI and `templates/ci.yml`:
+  `--min-checks` raised.
+- Migration of games: see design 16.11.
 - Renamed White Kit to Potion: repository `dm-utils/potion`, addon folder `addons/potion` (was `addons/white_kit`); docs, templates and tools follow. Class names are unchanged. Games update the submodule path in their migration to 0.5.0.
 
 ## 0.4.0
