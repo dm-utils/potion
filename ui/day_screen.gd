@@ -21,6 +21,7 @@ var times: Array = [] ## ms per level before the current run of the clock
 var solved_at: Array = [] ## unix seconds of the solving move per level, 0 = none
 var margin: MarginContainer ## root margin container; its margins follow _insets_for
 var view: Control
+var backdrop: Control ## from _make_backdrop(); null when the game has none
 var title: Label
 var subtitle: Label
 var tabs: Array[Button] = []
@@ -120,6 +121,23 @@ func _extra_buttons() -> Array[Button]:
 	return []
 
 
+## Backdrop control right above the background rect (index 1), or null.
+func _make_backdrop() -> Control:
+	return null
+
+
+## Colours, fonts and styles of the screen's own controls; called at the end of _build() and by restyle().
+func _style_screen() -> void:
+	pass
+
+
+## Applies a style change: _style_screen() and a redraw of the board view.
+func restyle() -> void:
+	_style_screen()
+	if view != null:
+		view.queue_redraw()
+
+
 func _hint_text() -> String:
 	return WhiteText.t("hint")
 
@@ -174,6 +192,10 @@ func _build() -> void:
 	bg.color = WhiteTheme.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	backdrop = _make_backdrop()
+	if backdrop != null:
+		add_child(backdrop)
+		move_child(backdrop, 1)
 	margin = MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
@@ -247,6 +269,7 @@ func _build() -> void:
 		row.add_child(b)
 	get_viewport().size_changed.connect(_apply_insets)
 	_apply_insets()
+	_style_screen()
 
 
 ## {left, top, right, bottom} margins in px for a viewport of this size.
