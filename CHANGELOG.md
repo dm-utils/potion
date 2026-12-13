@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0
+
+Help panel, language choice and shared par search (design 16.19, 16.21). All additions are backward compatible: a game
+that uses none of them behaves as with 0.5.0. No breaking change.
+
+- `WhiteSettings`: keys `lang` (default `nl`, kept when `WhiteText.has_lang`) and `help_seen` (default false).
+  `read_raw_keys` gives the keys as stored; `migrate_cfg` takes `[ui] lang` and `[help] seen` from an old
+  `user://settings.cfg` for keys absent in the JSON file and never touches the cfg file.
+- `WhiteHelpPanel` (`ui/help_panel.gd`): help panel that slides up over a dimmer (at once with motion off), close
+  button, Escape; `closed` emitted once; a second `open` returns the open panel.
+- `WhiteHelpToggle` (`ui/help_toggle.gd`): inline help button with the text below it; `set_open`, `set_lines`, signal
+  `toggled_open`.
+- `WhiteUi.lang_button(on_change)`: cycles `WhiteText.lang` and calls back with the new code. New kit text `help`
+  (NL/EN); `lang` unchanged.
+- `WhiteSearch` (`core/search.gd`): `bfs` (cap on seen or expanded states, depth limit, shortest-way count, key
+  function), `iddfs` with transposition table and beam fallback, `beam`, `greedy`. Games keep their solver as a thin
+  wrapper; the proof per game is a golden fixture of the old solver (design 16.21).
+- Kit CI and `templates/ci.yml`: `--min-checks` raised.
+
 ## 0.5.0
 
 Shared art, settings and tool helpers (design 16.11; ADR 0011 D3). All additions are backward compatible: a game that

@@ -22,6 +22,7 @@ func run(check: Callable, node: Node) -> void:
 	await _help_panel()
 	_help_toggle()
 	_lang_button()
+	_check.call(WhiteKit.VERSION == "0.6.0", "kit version is 0.6.0")
 	WhiteText.lang = "nl"
 
 

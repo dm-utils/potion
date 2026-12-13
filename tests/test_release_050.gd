@@ -62,7 +62,6 @@ func run(check: Callable, node: Node) -> void:
 	_platform_checks()
 	await _hooks()
 	await _shot_file()
-	_version()
 	_wipe()
 
 
@@ -531,7 +530,3 @@ func _shot_file() -> void:
 	code = OS.execute("timeout", ["60", "xvfb-run", "-a", OS.get_executable_path(), "--path", project, "--rendering-driver", "opengl3",
 			script, "--", "--out=" + DIR + "/nope/x.png"], out, true)
 	_check.call(code == 1 and "".join(out).contains("error"), "shot: an unwritable path prints error and exits 1")
-
-
-func _version() -> void:
-	_check.call(WhiteKit.VERSION == "0.5.0", "kit version is 0.5.0")
