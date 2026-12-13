@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6.0
+
+Help panel, language choice, shared platform checks and CI templates, shared par search (design 16.19 to 16.21). All
+additions are backward compatible: a game that uses none of them behaves as with 0.5.0. No breaking change; the
+updated `templates/ci.yml` replaces a game's own `ci.yml` (see below).
+
+- `WhiteSettings`: keys `lang` (default `nl`, kept when `WhiteText.has_lang`) and `help_seen` (default false).
+  `read_raw_keys` gives the keys as stored; `migrate_cfg` takes `[ui] lang` and `[help] seen` from an old
+  `user://settings.cfg` for keys absent in the JSON file, never touches the cfg file and logs nothing for a key
+  absent in the cfg.
+- `WhiteHelpPanel` (`ui/help_panel.gd`): help panel that slides up over a dimmer (at once with motion off), close
+  button, Escape; `closed` emitted once; a second `open` returns the open panel; a panel freed without `close()`
+  takes its dimmer along.
+- `WhiteHelpToggle` (`ui/help_toggle.gd`): inline help button with the text below it; `set_open`, `set_lines`, signal
+  `toggled_open`.
+- `WhiteUi.lang_button(on_change)`: cycles `WhiteText.lang` and calls back with the new code. New kit text `help`
+  (NL/EN); `lang` unchanged.
+- `WhiteSearch` (`core/search.gd`): `bfs` (cap on seen or expanded states, depth limit, shortest-way count, key
+  function), `iddfs` with transposition table and beam fallback, `beam`, `greedy`. Games keep their solver as a thin
+  wrapper; the proof per game is a golden fixture of the old solver (design 16.21).
+- `WhitePlatformChecks` (`tests/platform_checks.gd`): `presets_web`, `presets_ios`, `presets_android` (export
+  presets, driven by one `app` dictionary per game), `presets_text` (keys rewritten by the release route exactly
+  once, no committed debug package, no old package prefix), `project` (app name, project icon, orientation,
+  `.gitignore`) and `run_all`. The union of the checks of the games' `ios_tests.gd` and `android_tests.gd`, the
+  strictest rule where games differed (iOS include filter equal to the web one; Android filters equal to Web and iOS);
+  messages as before. A game replaces both files by one `tests/platform_tests.gd` with one `run_all` call.
+- `templates/ci.yml` brought to what the games run: play version in Cloudflare R2 (skipped when not configured),
+  play-URL check, Android debug build with the test app next to the play version, `GODOT_VERSION`; game values only
+  in the `env:` block (`GAME`, `GODOT_VERSION`, `MIN_CHECKS`). GitHub Pages is gone from the template.
+- `templates/ios.yml` (new, from the games' iOS workflow): env block `MIN_CHECKS`, `APP_NAME`, `APP_LABEL`,
+  `BUNDLE_ID`, `MIN_IOS`, `ORIENTATIONS`.
+- `tools/workflow_drift.sh`: compares a game workflow with its template without the header comment and the `env:`
+  block and prints every difference as a unified diff; an `env:` block without a key of the template fails too. Run by `templates/check.sh` and by a step of
+  `templates/ci.yml`; tested in kit CI (`tests/workflow_drift_test.sh`).
+- Kit CI and `templates/ci.yml`: `--min-checks` raised to 1350.
+
 ## 0.5.0
 
 Shared art, settings and tool helpers (design 16.11; ADR 0011 D3). All additions are backward compatible: a game that

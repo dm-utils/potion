@@ -29,3 +29,15 @@ static func button(text: String, action: Callable) -> Button:
 	b.add_theme_color_override("font_disabled_color", WhiteTheme.BUTTON_DISABLED_TEXT)
 	b.pressed.connect(action)
 	return b
+
+
+## Language button (design 16.19): a tap moves WhiteText.lang to the next language, updates its own text and calls
+## on_change with the new code; the game refreshes its texts and stores the choice.
+static func lang_button(on_change: Callable) -> Button:
+	var ref: Array[Button] = []
+	var b := button(WhiteText.t("lang"), func() -> void:
+		WhiteText.lang = WhiteText.next_lang()
+		ref[0].text = WhiteText.t("lang")
+		on_change.call(WhiteText.lang))
+	ref.append(b)
+	return b

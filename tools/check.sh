@@ -1,6 +1,6 @@
 #!/bin/bash
 # Local check of Potion, same steps as .github/workflows/ci.yml: import and kit tests in the host project, reference
-# vectors, determinism grep. Prints "check ok" or "check failed"; exit 0 or 1.
+# vectors, workflow drift tests, determinism grep. Prints "check ok" or "check failed"; exit 0 or 1.
 # Usage: bash tools/check.sh (from the repo root)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -23,6 +23,10 @@ else
 	echo "vectors: Godot and Python reference differ"
 	fail=1
 fi
+out=$(bash tests/workflow_drift_test.sh 2>&1)
+rc=$?
+echo "$out" | tail -n 1
+[ $rc = 0 ] || { echo "$out" | grep -E '^FAIL'; fail=1; }
 if grep -rnE 'RandomNumberGenerator|randi\(|randf\(|randomize\(' core tools --include='*.gd'; then
 	echo "engine random used in core/ or tools/"
 	fail=1

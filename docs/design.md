@@ -2515,3 +2515,264 @@ B "Kit: export- en platformtests en CI-templates gedeeld", C "Kit: gedeelde zoek
 D "Kit: voortgang en niveaus voor de eigen-scherm-spellen" (needs a choice by Steef), E "Kit-module online:
 platformlaag van Cap, Lie en Glove gedeeld", F "Kit: gedeelde tools voor vertalingen, budget en screenshots".
 Order: A and B first (small, many games), then C, then E with F, D when Steef has chosen.
+
+### 16.19 Help panel and language choice (#119, follow-up A, release 0.6.0)
+
+Inventory row 6 of 16.18.
+
+**Terms.** *Help panel*: the panel with the rules of a game (Dutch label "Uitleg"). *Language choice*: the button that
+cycles `WhiteText.languages()` and the stored choice. *First-open*: the help panel opens by itself at start until the
+player closed it once (`help_seen`).
+
+**Found now.** Two forms of help: an inline toggle (button plus a wrapped label below it: Sheep, Swing, Frost, Flock,
+Flag) and an overlay (dimmer, title, lines, close: Span `_build_help`; Marble `info_btn`; Press, Flip, Weight, Maze).
+Language: each own-screen game has `_toggle_lang` with `WhiteText.next_lang()`; storage differs: Marble
+`user://settings.cfg` `[ui] lang` (plus `[ui] show_all`), Span `[help] seen` in the same file, the others store nothing
+(language back to `nl` at each start). `--lang=<id>` is a debug argument in all.
+
+**Decision (Q00002 a: a1 and a2, Steef 2026-12-13).** The kit offers both forms: *help panel* (`WhiteHelpPanel`, slides
+over the screen) and *help toggle* (`WhiteHelpToggle`, a button that expands the text in place, today's inline form).
+All games with help use the help panel; the help toggle stays in the kit for a later game or a small screen part, and
+no game uses it after the migration.
+
+**What moves to Potion.** Both forms, and the storage of language and help-seen in `WhiteSettings`. Games with the
+inline toggle switch to the help panel (visible change; screenshots are retaken). The help text, its lines and any
+game numbers in it stay in the game. Marble's `show_all` stays in the game (game option, not shared).
+
+Assumption: "all games" means every game that has help today (the 11 below). Day-screen games and family B get no
+help in this ticket (they have none today); adding help there is a new feature, not a migration.
+
+**API.**
+
+```gdscript
+# core/settings.gd (WhiteSettings), additions; MINOR: old files stay valid
+static func defaults(themes: PackedStringArray) -> Dictionary
+	# + "lang": "nl", "help_seen": false
+static func sanitize(data: Variant, themes: PackedStringArray) -> Dictionary
+	# "lang" kept when WhiteText.has_lang(value), else "nl"; "help_seen" kept when bool
+static func migrate_cfg(data: Dictionary, raw_keys: Array, cfg_path := "user://settings.cfg") -> Dictionary
+	# raw_keys: keys present in the JSON file on disk (read_raw_keys); only a key absent there is taken from
+	# cfg [ui] lang / [help] seen; the cfg file is never written or deleted
+static func read_raw_keys(path: String = PATH) -> Array   # keys of the file as stored; [] when missing or damaged
+
+# ui/help_panel.gd
+class_name WhiteHelpPanel extends PanelContainer
+signal closed()
+static func open(parent: Control, title: String, lines: PackedStringArray, colors: Dictionary,
+		dim_from := 3, motion := true) -> WhiteHelpPanel   # motion: settings motion; lines at index >= dim_from use colour "dim", the rest "text"
+func close() -> void   # slides out, then frees itself; emits closed once
+
+# ui/help_toggle.gd
+class_name WhiteHelpToggle extends VBoxContainer
+signal toggled_open(open: bool)
+static func make(lines: PackedStringArray, colors: Dictionary, dim_from := 3, open := false) -> WhiteHelpToggle
+	# button WhiteText.t("help") plus a wrapped label below it, hidden until tapped
+func set_open(open: bool) -> void
+func set_lines(lines: PackedStringArray) -> void   # after a language change
+
+# ui/ui.gd (WhiteUi), addition
+static func lang_button(on_change: Callable) -> Button   # text WhiteText.t("lang"); a tap sets WhiteText.lang =
+	# WhiteText.next_lang() and calls on_change.call(WhiteText.lang); the game refreshes texts and stores the value
+```
+
+The help panel looks and behaves like `WhiteOptionsPanel` (16.11): dimmer black alpha 0.4 with `MOUSE_FILTER_STOP`,
+centred panel from colours `panel`, `frame`, `shadow`, width at most 560 base units, labels wrap, a close button with
+`WhiteText.t("close")`, Escape closes, unhandled keys consumed, `closed` emitted once. *Slide*: the panel enters from
+the bottom edge to its centred place in 0.25 s (Tween, ease out) while the dimmer fades in, and leaves the same way;
+with settings `motion` false it appears and disappears at once (no tween). Input to the panel is live from the first
+frame; a second `open` while one is open returns the open one. New kit text keys in
+`WhiteText.BASE` with NL/EN: `help` ("Uitleg"/"Help"), the existing `lang` ("EN"/"NL": the language a tap switches to) is kept, so day-screen games do not change.
+A game's own table still wins.
+
+**Process: start and first-open.** Started by the game's `_ready`.
+
+1. `s := WhiteSettings.migrate_cfg(WhiteSettings.read(themes), WhiteSettings.read_raw_keys())`; when migration filled
+   a key, `write(s)` once. A second start finds the keys in the JSON and ignores the cfg.
+2. `WhiteText.lang = debug.lang` when `--lang` is given and known (not stored), else `s.lang`.
+3. `--help` given: open the panel (screenshots). Else when the game opts in to first-open (Span today) and
+   `s.help_seen` is false: open the panel.
+4. On `closed`: `s.help_seen = true`, `write(s)`. A failed write is silent (as 16.5); the panel opens again next start.
+5. Language tap: `s.lang = code`, `write(s)`, the game refreshes its texts, an open help panel is rebuilt.
+
+```mermaid
+flowchart TD
+  A[Game starts] --> B[read settings.json]
+  B --> C{lang or help_seen absent in file and settings.cfg exists?}
+  C -- yes --> D[take values from settings.cfg, write settings.json once]
+  C -- no --> E
+  D --> E{--lang given and known?}
+  E -- yes --> F[use debug language, not stored]
+  E -- no --> G[use stored language, default nl]
+  F --> H{--help given, or first-open game and not help_seen?}
+  G --> H
+  H -- yes --> I[open help panel]
+  H -- no --> J[play]
+  I --> K[player closes] --> L[help_seen true, write settings.json] --> J
+  L -. write fails: silent, opens again next start .-> J
+```
+
+**Migration per game** (one game ticket each, after the kit release): Span (overlay and first-open, cfg migration),
+Marble (cfg migration, `info_btn` opens `WhiteHelpPanel`), Press, Flip, Weight, Maze (help part of `ui/overlays.gd`),
+Sheep, Swing, Frost, Flock, Flag (inline toggle to help panel, a `help` button in the top bar replaces the toggle;
+language now stored). Overlay games: own overlay code removed, the existing help button calls `WhiteHelpPanel.open`.
+Out of scope: day-screen games (Shift,
+Tally, Drift, Sum) and family B (Cap, Lie, Glove), which have neither form.
+
+**Tests.** Kit, new `tests/test_release_060.gd`: defaults and sanitize of `lang` (unknown code, wrong type) and
+`help_seen`; `migrate_cfg` with no cfg, cfg with both keys, damaged cfg, JSON that already has the keys (cfg ignored),
+a second run (no change); panel opens, close emits `closed` once (also when close is called twice or during the
+slide), Escape closes, dim colour from `dim_from`, with `motion` false no tween is created and the panel is at its end
+position at once, a second `open` returns the same panel; `WhiteHelpToggle` starts closed, a tap opens and emits
+`toggled_open(true)`, `set_lines` replaces the text; `lang_button` cycles and calls back. Existing game tests that fix today's behaviour and change: help and language
+checks in each game's `tests/ui_tests.gd` (Span `help_on_start` and `_help_seen`; Marble language from cfg).
+
+**Acceptance.** Kit tests all pass with a raised count. Per game: `rg -n 'settings.cfg|_toggle_help|_build_help' ui`
+finds nothing and `rg -n WhiteHelpToggle` finds nothing in the game; with an old Marble or Span cfg the language and help-seen survive the update (test with a fixture cfg);
+the `--help` shot shows the kit panel; MIN_CHECKS updated.
+
+### 16.20 Platform checks and CI templates (#120, follow-up B, release 0.6.0)
+
+Inventory rows 7 and 16 of 16.18.
+
+**Found now.** `tests/ios_tests.gd` (137 to 148 lines) and `tests/android_tests.gd` (146 to 173 lines) of the 14 kit
+games differ in constants (export name, bundle id or package, label, AAB path, orientation, icon keys) and in small
+drift: Press requires the iOS include filter to equal the web one, Marble requires it empty; Marble checks boot colour
+equals the default theme's `bg_top`, Press does not. `tests/platform_checks.gd` (0.5.0) already holds `icons_ios`,
+`icons_android`, `boot`. `.github/workflows/ios.yml` (404 lines) differs between games only in `MIN_CHECKS`,
+`BUNDLE_ID` and the project name (Marble vs Flag diffed). Game `ci.yml` drifted from `templates/ci.yml`: R2 upload
+instead of Pages, `GODOT_VERSION`, play-URL check, Android debug build. `tools/measure.gd` differs in content per game
+(Drift, Sum, Tally): it stays in the game.
+
+**What moves to Potion.** All export preset checks, driven by one dictionary per game, and two workflow templates.
+
+```gdscript
+# tests/platform_checks.gd (preloaded, no class_name), additions
+static func presets_ios(check: Callable, cfg: ConfigFile, app: Dictionary) -> void
+static func presets_android(check: Callable, cfg: ConfigFile, app: Dictionary) -> void
+static func presets_web(check: Callable, cfg: ConfigFile) -> void
+static func run_all(check: Callable, app: Dictionary, icons_ios: GDScript, icons_android: GDScript,
+		boot_color: Color) -> void   # loads res://export_presets.cfg; presets, icons and boot checks
+# app: {"name": "WhiteMarble", "bundle_id": "nl.steefbeest.whitemarble", "label": "White Marble",
+#       "aab": "build/android/white-marble.aab", "orientation": 1, "android_icon_keys": {...}}
+```
+
+Checks are the union of today's checks, with the strictest common rule where games differ: iOS include filter equal
+to the web one (empty in all games today, so Marble's rule still holds); boot colour check as 16.13. Check messages
+keep today's text so a failure is recognisable. Per game the two files become one `tests/platform_tests.gd` with the
+`app` dictionary and one `run_all` call; the runner line changes.
+
+**Templates.** `templates/ci.yml` brought to what the games run now (R2 upload that skips when not configured,
+play-URL check, Android debug build, `GODOT_VERSION`), with all game values in one `env:` block at the top (`GAME`,
+`APP_NAME`, `BUNDLE_ID`, `MIN_CHECKS`). New `templates/ios.yml` the same way. Drift check: a step in
+`templates/check.sh` (and in the game CI) compares each game workflow with its template after removing the header
+comment and the `env:` block; any other difference fails and the check prints every differing line (unified diff
+against the template), not only the first. Decision Q00002 b: b1 (Steef 2026-12-13): each game keeps its own copy of
+the template (no reusable workflow called from Potion); the drift check is what keeps the copies equal. Secrets stay names of repository secrets, as now.
+
+**Process: updating a game's workflow.**
+
+```mermaid
+flowchart TD
+  A[Kit release changes a template] --> B[game ticket: copy template]
+  B --> C[fill env block]
+  C --> D[run check.sh]
+  D --> E{differs outside header and env block?}
+  E -- yes --> F[change the kit template in a kit release, or revert the game edit] --> D
+  E -- no --> G[push; game CI runs the same drift check]
+```
+
+**Tests.** Kit: `test_release_060.gd` runs `presets_*` against fixture presets in `tests/fixtures/` (one good, one per
+broken rule) and expects the exact failing message; the drift check on a fixture workflow with a changed step fails and
+with only `env:` changed passes. Games: printed check list before and after compared (same messages, count equal or
+higher). `ios.yml` run once per game with `signing=false` (needs no secrets).
+
+**Acceptance.** No game keeps own preset-checking code; the drift check passes in all 14 games; per game CI green and
+the unsigned iOS run green.
+
+### 16.21 Shared par search (WhiteSearch) (#121, follow-up C, release 0.6.0)
+
+Inventory rows 8 and 9 of 16.18. Decision Q00002 c: c2 (Steef 2026-12-13): in the same kit release 0.6.0 as 16.19 and
+16.20; no release of its own (0.7.0 now holds the kit part of 16.22 and 16.24). The proof per game still gets its own review (one game commit per step below).
+
+**Terms.** *Par*: the fewest moves that solve a puzzle as the game's solver finds it within its limits. *Golden
+fixture*: the solver results recorded with the old solver, the reference for the proof.
+
+**Found now** (`sim/solver.gd`), three shapes. (1) Breadth-first with parent links: Press (cap on expanded states,
+hex keys), Flip (cap on seen states plus `max_depth`, `FlipStack.key`), Shift and Drift (also count shortest
+solutions, `ways` capped at `1 << 40`; Drift has `max_depth` and returns `exact`). (2) Iterative deepening with a
+transposition table (`TABLE_MAX` 4000000), beam (width, stable by discovery order) and greedy fallbacks: Sum and Tally,
+identical apart from type names. (3) Iterative deepening without a table plus a full count: Weight. Stored pars:
+`data/practice.json` (Drift, Sum, Tally, Shift), `data/daily.json` (Shift); Flip, Press, Weight compute par from a
+seed at generation.
+
+**Rule for identical results.** Every choice that can change a par, a path or a capped result is a parameter with
+today's behaviour reachable: move order (the game's `children` returns moves in today's order), where the cap counts
+(`"expanded"` or `"seen"`), goal test on generation (all today), depth limit, key function.
+
+```gdscript
+# core/search.gd
+class_name WhiteSearch extends RefCounted
+# children: Callable(state) -> Array of [move: int, next]; is_goal: Callable(state) -> bool
+static func bfs(start: Variant, children: Callable, is_goal: Callable, opts := {}) -> Dictionary
+	# opts: max_states (200000), count ("seen" | "expanded"; default "seen"), max_depth (-1 = none),
+	#       count_ways (false), ways_cap (1 << 40), key (Callable or null = state itself), cap_after_goal (false; true: Shift, the seen cap also stops counting once a goal is found)
+	# returns {par (-1 none), path, solutions, states, capped}
+static func iddfs(start: Variant, children: Callable, is_goal: Callable, upper: PackedInt32Array,
+		max_expansions: int, opts := {}) -> Dictionary
+	# opts: table_max (4000000; 0 = no table), beam_width (200; 0 = no beam fallback), score: Callable(state) -> int, beam_children (Callable, default children: Sum and Tally beam and greedy try moves in legal_moves order, the deepening in their sorted order)
+	# returns {par, exact, path, expansions, capped}; all state is local to the call
+static func beam(start: Variant, children: Callable, is_goal: Callable, score: Callable, width: int,
+		max_depth: int) -> PackedInt32Array
+static func greedy(start: Variant, children: Callable, is_goal: Callable, score: Callable,
+		max_moves: int) -> Dictionary   # {solved, moves, path}; strict improvement only, ties first in children order
+```
+
+Each game keeps `XSolver` as a thin wrapper with today's signature and return keys, so generators, tools and tests do
+not change. Move generation, pruning (Sum's "only empty at r == 1" filter is dropped: a child at depth 0 is never expanded or stored, so results are equal), `count_tiles` and child order
+stay in the game. Weight keeps `count_wins` (rules analysis, not par search). Generators (row 9): only the seeded
+retry and output loop that `WhitePrecompute` already offers; no new kit API in this ticket.
+
+**Process: proof per game** (developer, before the wrapper is merged).
+
+1. On the game's `develop`, old solver: new tool `tools/par_golden.gd` writes `tests/fixtures/par_golden.json` with,
+   per stored puzzle, `par`, `exact`, `solutions`, `capped` and the path; for Flip, Press, Weight the first 400 seeds
+   the generator uses. Commit the fixture alone.
+2. Solver becomes a wrapper on `WhiteSearch`.
+3. The tool in compare mode recomputes and compares field by field; a difference fails. The fixture is never
+   regenerated to make it pass.
+4. Regenerate data with the fixed seed: `git diff --exit-code data/` must be empty.
+5. Existing checks stay: Sum and Tally `tools/verify_puzzles.gd` (stored par and exact against the solver), each
+   game's `tests/sim_tests.gd` solver cases; the golden compare becomes a case in `sim_tests.gd`.
+
+```mermaid
+flowchart TD
+  A[game develop, old solver] --> B[par_golden.gd write fixture]
+  B --> C[commit fixture alone]
+  C --> D[solver becomes wrapper on WhiteSearch]
+  D --> E[par_golden.gd compare]
+  E --> F{all fields equal?}
+  F -- no --> G[fix the wrapper options; never touch the fixture] --> E
+  F -- yes --> H[regenerate data with fixed seed]
+  H --> I{git diff on data empty?}
+  I -- no --> G
+  I -- yes --> J[merge]
+```
+
+**Order and tests.** Kit first: `tests/test_search.gd` with small graphs: line, diamond (ways), cap exactly at the
+limit in both count modes, start is goal (par 0), unreachable goal (par -1), table full, two runs give the same result.
+Then games: Sum, Tally (prove `iddfs`), Shift, Drift (`count_ways`), Press, Flip (cap modes), Weight. Edge states:
+empty start (Flip par 0), capped search (same `capped` flag and par -1), repeated run (no state kept between calls).
+
+**Acceptance.** Per game: golden compare 0 differences; data regeneration diff empty; full `sim_tests.gd` time within
+20 % of before (Callables add call cost; measured with `tools/measure.gd` where present, else the test runner time);
+no search loop left in `sim/solver.gd`.
+
+### Build order (16.19 to 16.21)
+
+1. Before anything else, per game of 16.21 (Sum, Tally, Shift, Drift, Press, Flip, Weight): `tools/par_golden.gd`
+   and the fixture on the game's `develop` with the old solver (step 1 of the proof). Independent of the kit.
+2. Kit 0.6.0 on one branch: 16.19, 16.20 and `WhiteSearch` with `tests/test_search.gd` (all touch `CHANGELOG.md`,
+   `VERSION`, the test runner; 16.19 and 16.20 also `test_release_060.gd` and `WhiteText.BASE`). One release tag.
+3. Per game: one ticket that bumps the submodule to 0.6.0 and does 16.19 and 16.20 together (same `ui_tests.gd`,
+   runner and workflows; screenshots retaken once); for the seven solver games the same ticket then does the
+   16.21 wrapper with the golden compare, as a separate commit after the UI and CI commits.
