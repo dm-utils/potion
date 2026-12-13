@@ -49,5 +49,65 @@ expect "$?" "1" "change in the line after the env block fails"
 out=$(bash $drift $tpl "$tmp/missing.yml")
 expect "$?:$out" "2:workflow drift: $tmp/missing.yml not found" "missing workflow: plain message"
 
+out=$(bash $drift "$tmp/no-template.yml" $tpl)
+expect "$?:$out" "2:workflow drift: $tmp/no-template.yml not found" "missing template: plain message"
+
+bash $drift $tpl > /dev/null
+expect "$?" "2" "one argument: usage, exit 2"
+
+# ios.yml: own env values pass, a changed step fails
+ios=templates/ios.yml
+sed -e 's/^  MIN_CHECKS: .*/  MIN_CHECKS: "123"/' -e 's/^  BUNDLE_ID: .*/  BUNDLE_ID: "nl.steefbeest.whiteexample"/' \
+	$ios > "$tmp/ios_env.yml"
+bash $drift $ios "$tmp/ios_env.yml" > /dev/null
+expect "$?:$(grep -c 'whiteexample' "$tmp/ios_env.yml")" "0:1" "ios.yml: only env values changed passes"
+sed -e '0,/runs-on: macos/s/runs-on: macos[^ ]*/runs-on: macos-13/' $ios > "$tmp/ios_step.yml"
+bash $drift $ios "$tmp/ios_step.yml" > "$tmp/ios_step.out"
+expect "$?:$(grep -c '^+ *runs-on: macos-13$' "$tmp/ios_step.out")" "1:1" "ios.yml: changed runner fails and is shown"
+
+# a job-level env block is not the top-level one: a change in it fails
+awk '!done && /^    steps:$/ { print "    env:"; print "      EXTRA: \"1\""; done = 1 } { print }' $tpl > "$tmp/job_env.yml"
+bash $drift $tpl "$tmp/job_env.yml" > /dev/null
+expect "$?" "1" "job-level env block counts as a change"
+
+# changed comment below the header counts
+sed -e 's/^jobs:$/# extra comment\njobs:/' $tpl > "$tmp/comment.yml"
+bash $drift $tpl "$tmp/comment.yml" > /dev/null
+expect "$?" "1" "comment line after the header fails"
+
+# CRLF copy (Windows checkout with autocrlf): strict, fails with a plain message
+sed -e 's/$/\r/' $tpl > "$tmp/crlf.yml"
+out=$(bash $drift $tpl "$tmp/crlf.yml")
+expect "$?:$(echo "$out" | tail -n 1)" \
+	"1:workflow drift: $tmp/crlf.yml differs from templates/ci.yml outside the header comment and the env block" \
+	"CRLF copy fails"
+
+# every line of both templates: a change outside header and env block fails, inside the env block passes
+for t in $tpl $ios; do
+	env_from=$(grep -n '^env:$' $t | cut -d: -f1)
+	env_to=$(awk -v f="$env_from" 'NR > f && /^[^ ]/ { print NR - 1; exit }' $t)
+	head_to=$(awk '!/^#/ { print NR - 1; exit }' $t)
+	missed=0
+	total=$(wc -l < $t)
+	for n in $(seq $((head_to + 1)) "$total"); do
+		[ -n "$(sed -n "${n}p" $t)" ] || continue
+		sed -e "${n}s/\$/ x/" $t > "$tmp/line.yml"
+		bash $drift $t "$tmp/line.yml" > /dev/null
+		rc=$?
+		if [ "$n" -ge "$env_from" ] && [ "$n" -le "$env_to" ]; then want=0; else want=1; fi
+		[ $rc = $want ] || { missed=$((missed + 1)); echo "line $n of $t: exit $rc, want $want"; }
+	done
+	expect "$missed" "0" "$t: each line changed alone, fails outside the env block, passes inside"
+done
+
+# KNOWN F3(test report 2026-12-13-kit-0-6-0): env block left out or a template key dropped passes, so a game can run
+# with an empty MIN_CHECKS or GAME; the fix round turns these into exit 1
+sed -e '/^env:$/,/^$/d' $tpl > "$tmp/no_env.yml"
+bash $drift $tpl "$tmp/no_env.yml" > /dev/null
+expect "$?" "0" "KNOWN F3: workflow without env block passes"
+sed -e '/^  MIN_CHECKS: /d' $tpl > "$tmp/no_min.yml"
+bash $drift $tpl "$tmp/no_min.yml" > /dev/null
+expect "$?" "0" "KNOWN F3: env block without MIN_CHECKS passes"
+
 echo "drift tests: $passed passed, $failed failed"
 [ $failed = 0 ]
