@@ -101,9 +101,13 @@ func close() -> void:
 
 
 func _free() -> void:
-	if dimmer != null and is_instance_valid(dimmer):
-		dimmer.queue_free()
 	queue_free()
+
+
+# dimmer is a sibling: a game that frees the panel w/o close() must not keep a dark, input-blocking screen
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and dimmer != null and is_instance_valid(dimmer):
+		dimmer.queue_free()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -62,12 +62,15 @@ static func migrate_cfg(data: Dictionary, raw_keys: Array, cfg_path := CFG_PATH)
 	var cfg := ConfigFile.new()
 	if cfg.load(cfg_path) != OK:
 		return out
-	var l: Variant = cfg.get_value("ui", "lang", null)
-	if not raw_keys.has("lang") and l is String and WhiteText.has_lang(l):
-		out.lang = l
-	var seen: Variant = cfg.get_value("help", "seen", null)
-	if not raw_keys.has("help_seen") and seen is bool:
-		out.help_seen = seen
+	# has_section_key first: get_value w/o default logs an engine error per absent key
+	if not raw_keys.has("lang") and cfg.has_section_key("ui", "lang"):
+		var l: Variant = cfg.get_value("ui", "lang")
+		if l is String and WhiteText.has_lang(l):
+			out.lang = l
+	if not raw_keys.has("help_seen") and cfg.has_section_key("help", "seen"):
+		var seen: Variant = cfg.get_value("help", "seen")
+		if seen is bool:
+			out.help_seen = seen
 	return out
 
 
