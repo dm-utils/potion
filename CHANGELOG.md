@@ -8,9 +8,11 @@ updated `templates/ci.yml` replaces a game's own `ci.yml` (see below).
 
 - `WhiteSettings`: keys `lang` (default `nl`, kept when `WhiteText.has_lang`) and `help_seen` (default false).
   `read_raw_keys` gives the keys as stored; `migrate_cfg` takes `[ui] lang` and `[help] seen` from an old
-  `user://settings.cfg` for keys absent in the JSON file and never touches the cfg file.
+  `user://settings.cfg` for keys absent in the JSON file, never touches the cfg file and logs nothing for a key
+  absent in the cfg.
 - `WhiteHelpPanel` (`ui/help_panel.gd`): help panel that slides up over a dimmer (at once with motion off), close
-  button, Escape; `closed` emitted once; a second `open` returns the open panel.
+  button, Escape; `closed` emitted once; a second `open` returns the open panel; a panel freed without `close()`
+  takes its dimmer along.
 - `WhiteHelpToggle` (`ui/help_toggle.gd`): inline help button with the text below it; `set_open`, `set_lines`, signal
   `toggled_open`.
 - `WhiteUi.lang_button(on_change)`: cycles `WhiteText.lang` and calls back with the new code. New kit text `help`
@@ -30,9 +32,9 @@ updated `templates/ci.yml` replaces a game's own `ci.yml` (see below).
 - `templates/ios.yml` (new, from the games' iOS workflow): env block `MIN_CHECKS`, `APP_NAME`, `APP_LABEL`,
   `BUNDLE_ID`, `MIN_IOS`, `ORIENTATIONS`.
 - `tools/workflow_drift.sh`: compares a game workflow with its template without the header comment and the `env:`
-  block and prints every difference as a unified diff. Run by `templates/check.sh` and by a step of
+  block and prints every difference as a unified diff; an `env:` block without a key of the template fails too. Run by `templates/check.sh` and by a step of
   `templates/ci.yml`; tested in kit CI (`tests/workflow_drift_test.sh`).
-- Kit CI and `templates/ci.yml`: `--min-checks` raised to 1299.
+- Kit CI and `templates/ci.yml`: `--min-checks` raised to 1350.
 
 ## 0.5.0
 
