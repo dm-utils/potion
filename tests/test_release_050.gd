@@ -78,7 +78,7 @@ func _wipe() -> void:
 
 func _settings() -> void:
 	var ids := PackedStringArray(THEMES)
-	var def := {"theme": "a", "numbers": false, "motion": true}
+	var def := {"theme": "a", "numbers": false, "motion": true, "lang": "nl", "help_seen": false}
 	_check.call(WhiteSettings.defaults(ids) == def, "settings defaults: first theme, numbers off, motion on")
 	_check.call(WhiteSettings.defaults(PackedStringArray()).theme == "", "settings defaults without themes: empty theme")
 	for bad: Variant in [null, "x", [], 5]:
@@ -88,7 +88,8 @@ func _settings() -> void:
 	_check.call(WhiteSettings.sanitize({"motion": "x"}, ids).motion == true, "settings: motion of the wrong type is true")
 	_check.call(WhiteSettings.sanitize({"numbers": 1}, ids).numbers == false, "settings: numbers of the wrong type is false")
 	var kept := WhiteSettings.sanitize({"theme": "b", "numbers": true, "motion": false, "k": "v"}, ids)
-	_check.call(kept == {"theme": "b", "numbers": true, "motion": false, "k": "v"}, "settings: valid values and unknown keys are kept")
+	_check.call(kept == {"theme": "b", "numbers": true, "motion": false, "k": "v", "lang": "nl",
+			"help_seen": false}, "settings: valid values and unknown keys are kept")
 	var path := DIR + "/settings.json"
 	_check.call(WhiteSettings.read(ids, path) == def, "settings: missing file gives the defaults")
 	_check.call(WhiteSettings.write(kept, ids, path), "settings: write succeeds")

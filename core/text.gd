@@ -29,6 +29,7 @@ const BASE := {
 		"motion_on": "Beweging: aan",
 		"motion_off": "Beweging: uit",
 		"close": "Sluiten",
+		"help": "Uitleg",
 	},
 	"en": {
 		"levels": ["Easy", "Medium", "Hard"],
@@ -55,6 +56,7 @@ const BASE := {
 		"motion_on": "Motion: on",
 		"motion_off": "Motion: off",
 		"close": "Close",
+		"help": "Help",
 	},
 }
 
