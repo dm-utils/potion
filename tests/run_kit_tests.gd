@@ -25,7 +25,9 @@ const SUITES := [
 	"res://addons/potion/tests/test_progress_format_2.gd",
 	"res://addons/potion/tests/test_release_050.gd",
 	"res://addons/potion/tests/test_search.gd",
+	"res://addons/potion/tests/test_search_oracle.gd",
 	"res://addons/potion/tests/test_release_060.gd",
+	"res://addons/potion/tests/test_independent_060.gd",
 ]
 
 
