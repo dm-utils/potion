@@ -183,8 +183,9 @@ git add .gitmodules addons/potion
 - CI: copy `templates/ci.yml` to `.github/workflows/ci.yml` and `templates/ios.yml` to `.github/workflows/ios.yml`;
   change only the header comment and the `env:` block (`GAME`, `MIN_CHECKS` the game's own check count; for iOS also
   `APP_NAME`, `APP_LABEL`, `BUNDLE_ID`, `ORIENTATIONS`). `tools/workflow_drift.sh`, run by `tools/check.sh` and by the
-  CI step of the template, fails on any other difference and prints it as a unified diff against the template; a
-  change a game needs goes into the template in a kit release.
+  CI step of the template, fails on any other difference and prints it as a unified diff against the template; it
+  also fails when the `env:` block lacks a key of the template. A change a game needs goes into the template in a kit
+  release.
 - Local check: copy `templates/check.sh` (from 0.5.0) to `tools/check.sh`; `config/checks.tsv` in steef-ai has a row
   `white-<name>	test	flock -o -w 900 "$HOME/.cache/godot-white-<name>.lock" timeout 900 bash tools/check.sh`.
 - Export tests (from 0.6.0): one `tests/platform_tests.gd` that calls `platform_checks.gd` `run_all` with the `app`

@@ -100,14 +100,23 @@ for t in $tpl $ios; do
 	expect "$missed" "0" "$t: each line changed alone, fails outside the env block, passes inside"
 done
 
-# KNOWN F3(test report 2026-12-13-kit-0-6-0): env block left out or a template key dropped passes, so a game can run
-# with an empty MIN_CHECKS or GAME; the fix round turns these into exit 1
+# F3 (test report 2026-12-13-kit-0-6-0): env block left out or a template key dropped fails, else a game runs with an
+# empty MIN_CHECKS or GAME
 sed -e '/^env:$/,/^$/d' $tpl > "$tmp/no_env.yml"
-bash $drift $tpl "$tmp/no_env.yml" > /dev/null
-expect "$?" "0" "KNOWN F3: workflow without env block passes"
+out=$(bash $drift $tpl "$tmp/no_env.yml")
+expect "$?:$(echo "$out" | grep -c 'misses .*GAME.*MIN_CHECKS')" "1:1" "workflow without env block fails, names the keys"
 sed -e '/^  MIN_CHECKS: /d' $tpl > "$tmp/no_min.yml"
-bash $drift $tpl "$tmp/no_min.yml" > /dev/null
-expect "$?" "0" "KNOWN F3: env block without MIN_CHECKS passes"
+out=$(bash $drift $tpl "$tmp/no_min.yml")
+expect "$?:$out" "1:workflow drift: env block of $tmp/no_min.yml misses MIN_CHECKS (keys of templates/ci.yml)" \
+	"env block without MIN_CHECKS fails with a plain message"
+sed -e '/^  GAME: /d' $tpl > "$tmp/no_game.yml"
+bash $drift $tpl "$tmp/no_game.yml" > /dev/null
+expect "$?" "1" "env block without GAME fails"
+for key in MIN_CHECKS APP_NAME APP_LABEL BUNDLE_ID MIN_IOS ORIENTATIONS; do
+	sed -e "/^  $key: /d" $ios > "$tmp/ios_no_key.yml"
+	bash $drift $ios "$tmp/ios_no_key.yml" > /dev/null
+	expect "$?" "1" "ios.yml: env block without $key fails"
+done
 
 echo "drift tests: $passed passed, $failed failed"
 [ $failed = 0 ]
