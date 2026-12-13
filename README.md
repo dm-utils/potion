@@ -18,7 +18,7 @@ git add .gitmodules addons/potion
 ```
 
 Clone a game with `git clone --recurse-submodules` (or run `git submodule update --init` afterwards). Copy
-`templates/ci.yml` to the game's `.github/workflows/ci.yml` and exclude `addons/potion/tests/*` and
+`templates/ci.yml` and `templates/ios.yml` to the game's `.github/workflows/`, fill their `env:` block, and exclude `addons/potion/tests/*` and
 `addons/potion/tools/*` from the export preset. Details in `docs/conventions.md`.
 
 ## Board view

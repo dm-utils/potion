@@ -14,10 +14,10 @@ are in `docs/adr/`.
 |---|---|
 | `core/` | Day, seed, random generator, puzzle store, rules interface, attempt, progress file, texts, formatting. No scenes, no nodes, no input, no rendering. Only `WhiteProgress` touches `user://`, and only the path it is given. |
 | `ui/` | Theme, widget factory, the shared day screen and (0.3.0) the safe area helper and the tile view base class; (0.5.0) art helpers, options panel and shot capture. Depends on `core/`, never the other way round. |
-| `tools/` | Headless scripts (`extends SceneTree`): the precompute skeleton, the reference vector printer, the screenshot comparison (0.3.0); shell scripts: the local host script and the screenshot tool (0.3.0); the Python reference; (0.5.0) `app_icons.gd` (icon rendering, games `preload` it) and `check.sh` (local check). |
-| `tests/` | Kit test runner, suites and fixtures; `platform_checks.gd` (0.5.0) is shared with the games' icon and boot tests. Excluded from every game's export. |
+| `tools/` | Headless scripts (`extends SceneTree`): the precompute skeleton, the reference vector printer, the screenshot comparison (0.3.0); shell scripts: the local host script and the screenshot tool (0.3.0); the Python reference; (0.5.0) `app_icons.gd` (icon rendering, games `preload` it) and `check.sh` (local check); (0.6.0) `workflow_drift.sh` (game workflows against the templates). |
+| `tests/` | Kit test runner, suites and fixtures; `platform_checks.gd` (0.5.0) is shared with the games' icon and boot tests, (0.6.0) also their export preset and project checks. Excluded from every game's export. |
 | `ci/` | Composite GitHub Actions used by games and by the kit's own CI. Has a `.gdignore`. |
-| `templates/` | Game workflow template, local check script (`check.sh`, copy to a game's `tools/`) and the host project for the kit's tests. Has a `.gdignore`. |
+| `templates/` | Game workflow templates (`ci.yml`, (0.6.0) `ios.yml`), local check script (`check.sh`, copy to a game's `tools/`) and the host project for the kit's tests. Has a `.gdignore`. |
 | `docs/` | Design, conventions, glossary, ADRs. Has a `.gdignore`. |
 | `build/` | Local output (host project). Ignored by git. |
 
@@ -180,11 +180,17 @@ git add .gitmodules addons/potion
 
 - Clone a game with `git clone --recurse-submodules`, or run `git submodule update --init` after a plain clone.
 - Export preset: add `addons/potion/tests/*,addons/potion/tools/*` to `exclude_filter`.
-- CI: copy `templates/ci.yml` to `.github/workflows/ci.yml` and set `MIN_CHECKS` to the game's own check count.
+- CI: copy `templates/ci.yml` to `.github/workflows/ci.yml` and `templates/ios.yml` to `.github/workflows/ios.yml`;
+  change only the header comment and the `env:` block (`GAME`, `MIN_CHECKS` the game's own check count; for iOS also
+  `APP_NAME`, `APP_LABEL`, `BUNDLE_ID`, `ORIENTATIONS`). `tools/workflow_drift.sh`, run by `tools/check.sh` and by the
+  CI step of the template, fails on any other difference and prints it as a unified diff against the template; a
+  change a game needs goes into the template in a kit release.
 - Local check: copy `templates/check.sh` (from 0.5.0) to `tools/check.sh`; `config/checks.tsv` in steef-ai has a row
   `white-<name>	test	flock -o -w 900 "$HOME/.cache/godot-white-<name>.lock" timeout 900 bash tools/check.sh`.
-- Update: `git -C addons/potion fetch --tags && git -C addons/potion checkout v<new>`, take the kit threshold
-  from the new `templates/ci.yml`, run the game tests and the before/after screenshot comparison, commit
+- Export tests (from 0.6.0): one `tests/platform_tests.gd` that calls `platform_checks.gd` `run_all` with the `app`
+  dictionary (see the script header), the two icon scripts and the boot colour; no own preset checks.
+- Update: `git -C addons/potion fetch --tags && git -C addons/potion checkout v<new>`, copy the new templates and keep
+  the `env:` block, run the game tests and the before/after screenshot comparison, commit
   `chore: update Potion to v<new>`.
 - Untrusted dates (arguments, files) are checked with `WhiteDaily.is_date` before `number` or `add_days`.
 - A grid game's board view extends `WhiteTileView` and sets its look in `_init()`; a game's screen returns 720 from

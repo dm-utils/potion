@@ -34,7 +34,7 @@ jobs:
         run: timeout 600 godot --headless --path host --import
 
       - name: Kit tests
-        run: timeout 300 godot --headless --path host res://addons/potion/tests/run_kit_tests.tscn -- --min-checks=1242
+        run: timeout 300 godot --headless --path host res://addons/potion/tests/run_kit_tests.tscn -- --min-checks=1299
 
       - name: Screenshot tool smoke test (two runs of the fixture scenarios must be identical)
         run: |
@@ -50,6 +50,9 @@ jobs:
           timeout 120 godot --headless --path host -s res://addons/potion/tools/rng_vectors.gd | grep -E "$pick" > godot.txt
           python3 -I host/addons/potion/tools/reference/white_rng.py > python.txt
           diff godot.txt python.txt
+
+      - name: Workflow drift check (tests on workflows made from the templates)
+        run: bash host/addons/potion/tests/workflow_drift_test.sh
 
       - name: Determinism (no engine random in core/ and tools/)
         working-directory: host/addons/potion
