@@ -1,17 +1,198 @@
 extends RefCounted
-## Icon and boot colour checks shared by the games (design 16.7, 16.13). Games preload this script from their
-## ios_tests and android_tests; check is the game's check callable, so the counts stay in the game's run.
+## Export preset, icon and boot colour checks shared by the games (design 16.7, 16.13, 16.20). Games preload this
+## script from tests/platform_tests.gd and call run_all; check is the game's check callable, so the counts stay in the
+## game's run.
+##
+## app: name (iOS export name, WhiteMarble), bundle_id (iOS bundle id and Android package), label (app name and
+## launcher label), aab (Android export path), orientation (handheld orientation), android_icon_keys (launcher icon
+## option -> path), include_filter (optional, default "": extra files of the Web, iOS and Android presets).
 
 const AppIcons := preload("res://addons/potion/tools/app_icons.gd")
 const TOL := 1.5 / 255.0
+const SKIP := "tests/*,tools/*,addons/potion/tests/*,addons/potion/tools/*"
+const LAUNCH_MAX := 64
+# release route and CI debug build rewrite these lines with sed
+const REWRITTEN := ["version/code", "version/name", "package/unique_name", "package/name", "package/signed",
+		"gradle_build/use_gradle_build", "gradle_build/export_format"]
 
 
 static var icon_path := "res://icon.svg" ## tests of the kit point these at fixtures
 static var presets_path := "res://export_presets.cfg"
+static var ios_icon_dir := "res://export/ios/icons/"
+static var gitignore_path := "res://.gitignore"
 
 
 static func near(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) <= TOL and absf(a.g - b.g) <= TOL and absf(a.b - b.b) <= TOL
+
+
+## Loads presets_path and runs the preset, project, icon and boot checks of a game.
+static func run_all(check: Callable, app: Dictionary, icons_ios_script: GDScript, icons_android_script: GDScript,
+		boot_color: Color) -> void:
+	var cfg := ConfigFile.new()
+	check.call(cfg.load(presets_path) == OK, "export_presets.cfg loads")
+	presets_web(check, cfg, app)
+	presets_ios(check, cfg, app)
+	presets_android(check, cfg, app)
+	presets_text(check, FileAccess.get_file_as_string(presets_path))
+	project(check, app)
+	icons_ios(check, icons_ios_script)
+	icons_android(check, icons_android_script)
+	boot(check, boot_color)
+
+
+static func sections(cfg: ConfigFile, platform: String) -> Array[String]:
+	var out: Array[String] = []
+	for s in cfg.get_sections():
+		if s.begins_with("preset.") and not s.ends_with(".options") and cfg.get_value(s, "platform", "") == platform:
+			out.append(s)
+	return out
+
+
+static func presets_web(check: Callable, cfg: ConfigFile, app: Dictionary) -> void:
+	var web := sections(cfg, "Web")
+	check.call(web.size() == 1, "web preset exists")
+	if web.size() != 1:
+		return
+	var w := web[0]
+	var o := w + ".options"
+	check.call(cfg.get_value(w, "name") == "Web" and cfg.get_value(w, "export_path") == "build/web/index.html",
+			"web preset name and export path unchanged")
+	check.call(cfg.get_value(w, "include_filter") == app.get("include_filter", "")
+			and cfg.get_value(w, "exclude_filter") == SKIP, "web preset filters unchanged")
+	check.call(cfg.get_value(o, "variant/thread_support") == false and cfg.get_value(o, "html/canvas_resize_policy") == 2
+			and cfg.get_value(o, "progressive_web_app/enabled") == false, "web preset options unchanged")
+
+
+static func presets_ios(check: Callable, cfg: ConfigFile, app: Dictionary) -> void:
+	var ios := sections(cfg, "iOS")
+	check.call(ios.size() == 1, "exactly one iOS preset")
+	var web := sections(cfg, "Web")
+	if ios.size() != 1 or web.size() != 1:
+		return
+	var p := ios[0]
+	var o := p + ".options"
+	var ipa := "build/ios/%s.ipa" % app.name
+	check.call(cfg.get_value(p, "name") == "iOS", "iOS preset is named iOS")
+	check.call(cfg.get_value(p, "export_path") == ipa, "iOS export path is " + ipa)
+	check.call(cfg.get_value(p, "include_filter") == cfg.get_value(web[0], "include_filter"),
+			"iOS include filter equals the web one")
+	check.call(cfg.get_value(p, "exclude_filter") == cfg.get_value(web[0], "exclude_filter"),
+			"iOS exclude filter equals the web one")
+	check.call(cfg.get_value(p, "encrypt_pck") == false, "iOS pck is not encrypted")
+	check.call(cfg.get_value(o, "application/bundle_identifier") == app.bundle_id, "bundle id")
+	check.call(cfg.get_value(o, "application/targeted_device_family") == 0, "iPhone only")
+	check.call(cfg.get_value(o, "application/export_project_only") == true, "export_project_only for the Linux export")
+	check.call(cfg.get_value(o, "application/export_method_release") == 0, "release export method is App Store")
+	check.call(cfg.get_value(o, "application/code_sign_identity_release") == "Apple Distribution",
+			"release signing identity is Apple Distribution")
+	check.call(cfg.get_value(o, "application/min_ios_version") == "16.0", "minimum iOS version 16.0")
+	check.call(cfg.get_value(o, "application/app_store_team_id") == "", "no team id in git")
+	check.call(cfg.get_value(o, "application/short_version") == "", "no hand-written short version in git")
+	check.call(cfg.get_value(o, "application/version") == "", "no hand-written build number in git")
+	var plist := str(cfg.get_value(o, "application/additional_plist_content", ""))
+	check.call(plist.contains("CFBundleLocalizations") and plist.contains("<string>en</string>")
+			and plist.contains("<string>nl</string>"), "plist lists the en and nl localizations")
+	# Godot 4.7.2 writes this key itself; a second one would make the plist ambiguous
+	check.call(not plist.contains("ITSAppUsesNonExemptEncryption"), "plist does not repeat the Godot-written encryption key")
+	check.call(cfg.get_value(o, "privacy/tracking_enabled") == false, "tracking off")
+	check.call(cfg.get_value(o, "storyboard/use_custom_bg_color") == true, "launch screen uses a custom colour")
+	var blank_ok := true
+	for key in ["storyboard/custom_image@2x", "storyboard/custom_image@3x"]:
+		var img := Image.load_from_file(str(cfg.get_value(o, key, "")))
+		blank_ok = blank_ok and img != null and img.get_width() <= LAUNCH_MAX and img.get_height() <= LAUNCH_MAX \
+				and _fully_clear(img)
+	check.call(blank_ok, "both launch image options point to an existing small transparent file")
+	var icons_ok := true
+	var count := 0
+	var has_1024 := false
+	for key in cfg.get_section_keys(o):
+		var path := str(cfg.get_value(o, key))
+		if not key.begins_with("icons/") or path.is_empty():
+			continue
+		count += 1
+		icons_ok = icons_ok and path.begins_with(ios_icon_dir) and FileAccess.file_exists(path)
+		has_1024 = has_1024 or key.ends_with("1024x1024")
+	check.call(count > 0 and icons_ok, "every icon option points to an existing file below export/ios/icons")
+	check.call(has_1024, "the 1024 icon option is set")
+
+
+static func presets_android(check: Callable, cfg: ConfigFile, app: Dictionary) -> void:
+	var android := sections(cfg, "Android")
+	check.call(android.size() == 1, "exactly one Android preset")
+	if android.size() != 1:
+		return
+	var p := android[0]
+	var o := p + ".options"
+	check.call(cfg.get_value(p, "name") == "Android", "Android preset is named Android")
+	check.call(cfg.get_value(p, "runnable") == true, "Android preset is runnable")
+	check.call(cfg.get_value(p, "export_path") == app.aab, "Android export path is " + app.aab)
+	var others := sections(cfg, "Web") + sections(cfg, "iOS")
+	var filters_ok := others.size() == 2 and str(cfg.get_value(p, "exclude_filter")).contains(SKIP)
+	for other in others:
+		for key in ["export_filter", "include_filter", "exclude_filter"]:
+			filters_ok = filters_ok and cfg.get_value(p, key) == cfg.get_value(other, key)
+	check.call(filters_ok, "Android filters equal the Web and iOS ones")
+	check.call(cfg.get_value(p, "encrypt_pck") == false, "Android pck is not encrypted")
+	check.call(cfg.get_value(o, "gradle_build/use_gradle_build") == true, "gradle build")
+	check.call(cfg.get_value(o, "gradle_build/export_format") == 1, "export format is AAB")
+	check.call(cfg.get_value(o, "gradle_build/target_sdk") == "36", "target SDK 36")
+	check.call(cfg.get_value(o, "package/unique_name") == app.bundle_id, "package is " + app.bundle_id)
+	check.call(cfg.get_value(o, "package/name") == app.label, "launcher label is " + app.label)
+	check.call(cfg.get_value(o, "gradle_build/min_sdk") == "", "min SDK is Godot's default")
+	check.call(cfg.get_value(o, "launcher_icons/adaptive_monochrome_432x432") == "", "no themed icon yet")
+	check.call(cfg.get_value(o, "package/signed") == false, "Godot does not sign; release job signs")
+	check.call(cfg.get_value(o, "architectures/arm64-v8a") == true
+			and cfg.get_value(o, "architectures/armeabi-v7a") == true, "arm64 and armv7")
+	check.call(cfg.get_value(o, "architectures/x86", false) == false
+			and cfg.get_value(o, "architectures/x86_64", false) == false, "no x86 builds")
+	check.call(cfg.get_value(o, "version/name") == "", "no hand-written version name in git")
+	check.call(cfg.get_value(o, "version/code") == 1, "version code placeholder 1")
+	var keystore := false
+	for key in cfg.get_section_keys(o):
+		keystore = keystore or (key.begins_with("keystore/") and str(cfg.get_value(o, key)) != "")
+	check.call(not keystore, "no keystore or password in git")
+	# games have no network code; any permission must be a deliberate change
+	var granted: Array[String] = []
+	for key in cfg.get_section_keys(o):
+		if key.begins_with("permissions/") and key != "permissions/custom_permissions" and cfg.get_value(o, key) != false:
+			granted.append(key)
+	check.call(granted.is_empty(), "no Android permissions, also no internet")
+	check.call(PackedStringArray(cfg.get_value(o, "permissions/custom_permissions", [])).is_empty(),
+			"no custom Android permissions")
+	check.call(cfg.get_value(o, "user_data_backup/allow", false) == false, "no user data backup")
+	var icons_ok := true
+	var keys: Dictionary = app.android_icon_keys
+	for key in keys:
+		icons_ok = icons_ok and cfg.get_value(o, key, "") == keys[key] and FileAccess.file_exists(keys[key])
+	check.call(icons_ok, "launcher icon options point to the files below export/android/icons")
+
+
+## text: export_presets.cfg as text; checks a ConfigFile cannot see (duplicate keys, leftovers)
+static func presets_text(check: Callable, text: String) -> void:
+	var once := true
+	for key in REWRITTEN:
+		once = once and text.count("\n%s=" % key) == 1
+	check.call(once, "every key rewritten by the release route or CI occurs exactly once")
+	check.call(not text.contains(".debug\""), "debug package is never committed")
+	check.call(not text.contains("com.st33f"), "no com.st33f package left in the presets")
+
+
+static func project(check: Callable, app: Dictionary) -> void:
+	check.call(ProjectSettings.get_setting("application/config/name") == app.label, "app name is " + app.label)
+	check.call(ProjectSettings.get_setting("application/config/icon") == icon_path, "project icon is icon.svg")
+	check.call(ProjectSettings.get_setting("display/window/handheld/orientation") == app.orientation,
+			"handheld orientation (Android and iOS) is %d" % app.orientation)
+	var ignore := FileAccess.get_file_as_string(gitignore_path).split("\n")
+	check.call(ignore.has("/android/"), ".gitignore keeps the gradle build template out")
+
+
+static func _fully_clear(img: Image) -> bool:
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).a > 0.0:
+				return false
+	return true
 
 
 ## icons_script: tools/ios_icons.gd with SIZES, DIR, BLANK, BLANK_SIZE and static render(n).

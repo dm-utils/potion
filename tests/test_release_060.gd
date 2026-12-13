@@ -1,7 +1,86 @@
 extends RefCounted
-## Release 0.6.0: settings language and help-seen, cfg migration, help panel, help toggle, language button (design 16.19)
+## Release 0.6.0: settings language and help-seen, cfg migration, help panel, help toggle, language button (design 16.19);
+## shared export preset and project checks (design 16.20)
 
+const Platform := preload("res://addons/potion/tests/platform_checks.gd")
 const DIR := "user://potion_test_060"
+const PRESETS := "res://addons/potion/tests/fixtures/presets_good.cfg"
+const APP := {"name": "WhiteFixture", "bundle_id": "nl.steefbeest.whitefixture", "label": "White Fixture",
+		"aab": "build/android/white-fixture.aab", "orientation": 1, "android_icon_keys": {
+			"launcher_icons/main_192x192": DIR + "/android/icon_192.png",
+			"launcher_icons/adaptive_foreground_432x432": DIR + "/android/adaptive_foreground_432.png",
+			"launcher_icons/adaptive_background_432x432": DIR + "/android/adaptive_background_432.png"}}
+const ANDROID_FILTERS := "Android filters equal the Web and iOS ones"
+# one broken rule each: [section, key, value, exact failing messages]
+const BROKEN := [
+	["preset.0", "platform", "Linux", ["web preset exists", ANDROID_FILTERS]],
+	["preset.0", "name", "Site", ["web preset name and export path unchanged"]],
+	["preset.0", "include_filter", "*.json",
+			["web preset filters unchanged", "iOS include filter equals the web one", ANDROID_FILTERS]],
+	["preset.0.options", "progressive_web_app/enabled", true, ["web preset options unchanged"]],
+	["preset.1", "platform", "Linux", ["exactly one iOS preset", ANDROID_FILTERS]],
+	["preset.1", "name", "Phone", ["iOS preset is named iOS"]],
+	["preset.1", "export_path", "build/ios/x.ipa", ["iOS export path is build/ios/WhiteFixture.ipa"]],
+	["preset.1", "include_filter", "*.json", ["iOS include filter equals the web one", ANDROID_FILTERS]],
+	["preset.1", "exclude_filter", "", ["iOS exclude filter equals the web one", ANDROID_FILTERS]],
+	["preset.1", "encrypt_pck", true, ["iOS pck is not encrypted"]],
+	["preset.1.options", "application/bundle_identifier", "nl.steefbeest.other", ["bundle id"]],
+	["preset.1.options", "application/targeted_device_family", 2, ["iPhone only"]],
+	["preset.1.options", "application/export_project_only", false, ["export_project_only for the Linux export"]],
+	["preset.1.options", "application/export_method_release", 1, ["release export method is App Store"]],
+	["preset.1.options", "application/code_sign_identity_release", "Apple Development",
+			["release signing identity is Apple Distribution"]],
+	["preset.1.options", "application/min_ios_version", "15.0", ["minimum iOS version 16.0"]],
+	["preset.1.options", "application/app_store_team_id", "TEAM", ["no team id in git"]],
+	["preset.1.options", "application/short_version", "1.0", ["no hand-written short version in git"]],
+	["preset.1.options", "application/version", "7", ["no hand-written build number in git"]],
+	["preset.1.options", "application/additional_plist_content", "", ["plist lists the en and nl localizations"]],
+	["preset.1.options", "application/additional_plist_content",
+			"<key>CFBundleLocalizations</key><array><string>en</string><string>nl</string></array>"
+			+ "<key>ITSAppUsesNonExemptEncryption</key><false/>",
+			["plist does not repeat the Godot-written encryption key"]],
+	["preset.1.options", "privacy/tracking_enabled", true, ["tracking off"]],
+	["preset.1.options", "storyboard/use_custom_bg_color", false, ["launch screen uses a custom colour"]],
+	["preset.1.options", "storyboard/custom_image@2x", DIR + "/ios/icon_120.png",
+			["both launch image options point to an existing small transparent file"]],
+	["preset.1.options", "icons/iphone_120x120", "res://icon_120.png",
+			["every icon option points to an existing file below export/ios/icons"]],
+	["preset.1.options", "icons/icon_1024x1024", DIR + "/ios/missing.png",
+			["every icon option points to an existing file below export/ios/icons"]],
+	["preset.2", "platform", "Linux", ["exactly one Android preset"]],
+	["preset.2", "name", "Droid", ["Android preset is named Android"]],
+	["preset.2", "runnable", false, ["Android preset is runnable"]],
+	["preset.2", "export_path", "build/android/x.aab", ["Android export path is build/android/white-fixture.aab"]],
+	["preset.2", "export_filter", "resources", [ANDROID_FILTERS]],
+	["preset.2", "encrypt_pck", true, ["Android pck is not encrypted"]],
+	["preset.2.options", "gradle_build/use_gradle_build", false, ["gradle build"]],
+	["preset.2.options", "gradle_build/export_format", 0, ["export format is AAB"]],
+	["preset.2.options", "gradle_build/target_sdk", "35", ["target SDK 36"]],
+	["preset.2.options", "package/unique_name", "nl.steefbeest.other", ["package is nl.steefbeest.whitefixture"]],
+	["preset.2.options", "package/name", "Other", ["launcher label is White Fixture"]],
+	["preset.2.options", "gradle_build/min_sdk", "24", ["min SDK is Godot's default"]],
+	["preset.2.options", "launcher_icons/adaptive_monochrome_432x432", DIR + "/android/icon_192.png",
+			["no themed icon yet"]],
+	["preset.2.options", "package/signed", true, ["Godot does not sign; release job signs"]],
+	["preset.2.options", "architectures/armeabi-v7a", false, ["arm64 and armv7"]],
+	["preset.2.options", "architectures/x86_64", true, ["no x86 builds"]],
+	["preset.2.options", "version/name", "1.0", ["no hand-written version name in git"]],
+	["preset.2.options", "version/code", 2, ["version code placeholder 1"]],
+	["preset.2.options", "keystore/release", "release.keystore", ["no keystore or password in git"]],
+	["preset.2.options", "permissions/internet", true, ["no Android permissions, also no internet"]],
+	["preset.2.options", "permissions/custom_permissions", ["x"], ["no custom Android permissions"]],
+	["preset.2.options", "user_data_backup/allow", true, ["no user data backup"]],
+	["preset.2.options", "launcher_icons/main_192x192", DIR + "/android/other.png",
+			["launcher icon options point to the files below export/android/icons"]],
+]
+# one broken text rule each: [old, new, exact failing messages]
+const BROKEN_TEXT := [
+	["version/code=1\n", "version/code=1\nversion/code=1\n",
+			["every key rewritten by the release route or CI occurs exactly once"]],
+	["package/unique_name=\"nl.steefbeest.whitefixture\"", "package/unique_name=\"nl.steefbeest.whitefixture.debug\"",
+			["package is nl.steefbeest.whitefixture", "debug package is never committed"]],
+	["custom_features=\"\"", "custom_features=\"com.st33f.x\"", ["no com.st33f package left in the presets"]],
+]
 const THEMES := ["a", "b"]
 const COLORS := {"panel": Color("EEEEEE"), "frame": Color("333333"), "shadow": Color(0, 0, 0, 0.3),
 		"button": Color.WHITE, "button_pressed": Color.BLACK, "button_text": Color.BLACK, "text": Color("111111"),
@@ -22,6 +101,8 @@ func run(check: Callable, node: Node) -> void:
 	await _help_panel()
 	_help_toggle()
 	_lang_button()
+	_presets()
+	_project()
 	_check.call(WhiteKit.VERSION == "0.6.0", "kit version is 0.6.0")
 	WhiteText.lang = "nl"
 
@@ -166,3 +247,91 @@ func _lang_button() -> void:
 	b.pressed.emit()
 	_check.call(WhiteText.lang == "nl" and got == ["en", "nl"], "lang button: cycles back to nl")
 	b.free()
+
+
+func _png(path: String, size: int, color: Color) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
+	var img := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(color)
+	img.save_png(path)
+
+
+## failed messages of the web, iOS, Android and text checks on one presets text
+func _failed(text: String, mutate := Callable(), app: Dictionary = APP) -> Array:
+	var cfg := ConfigFile.new()
+	cfg.parse(text)
+	if mutate.is_valid():
+		mutate.call(cfg)
+	var failed := []
+	var add := func(ok: bool, what: String) -> void:
+		if not ok:
+			failed.append(what)
+	Platform.presets_web(add, cfg, app)
+	Platform.presets_ios(add, cfg, app)
+	Platform.presets_android(add, cfg, app)
+	Platform.presets_text(add, text)
+	return failed
+
+
+func _presets() -> void:
+	for n in [120, 180, 1024]:
+		_png(DIR + "/ios/icon_%d.png" % n, n, Color.WHITE)
+	_png(DIR + "/blank.png", 8, Color(0, 0, 0, 0))
+	for path: String in APP.android_icon_keys.values():
+		_png(path, 8, Color.WHITE)
+	Platform.ios_icon_dir = DIR + "/ios/"
+	var good := FileAccess.get_file_as_string(PRESETS)
+	var total := [0]
+	var count := func(_ok: bool, _what: String) -> void: total[0] += 1
+	var cfg := ConfigFile.new()
+	cfg.parse(good)
+	Platform.presets_web(count, cfg, APP)
+	Platform.presets_ios(count, cfg, APP)
+	Platform.presets_android(count, cfg, APP)
+	Platform.presets_text(count, good)
+	_check.call(total[0] == 52 and _failed(good).is_empty(), "presets: good fixture passes all 52 checks (%s)" % str(_failed(good)))
+	for b: Array in BROKEN:
+		var got := _failed(good, func(c: ConfigFile) -> void: c.set_value(b[0], b[1], b[2]))
+		_check.call(got == b[3], "presets: %s %s breaks only its rule (%s)" % [b[0], b[1], str(got)])
+	var no_1024 := func(c: ConfigFile) -> void:
+		c.set_value("preset.1.options", "icons/icon_1024x1024", "")
+		c.set_value("preset.1.options", "icons/app_store_1024x1024", "")
+	_check.call(_failed(good, no_1024) == ["the 1024 icon option is set"], "presets: missing 1024 icon fails")
+	var drift := APP.duplicate()
+	drift.include_filter = "*.json"
+	var json := good.replace("include_filter=\"\"", "include_filter=\"*.json\"")
+	_check.call(_failed(json, Callable(), drift).is_empty() and _failed(json) == ["web preset filters unchanged"],
+			"presets: include_filter of the app applies to all three presets")
+	for b: Array in BROKEN_TEXT:
+		var text := good.replace(b[0], b[1])
+		_check.call(text != good and _failed(text) == b[2], "presets: text %s breaks only its rule (%s)" % [b[1], str(_failed(text))])
+	Platform.ios_icon_dir = "res://export/ios/icons/"
+
+
+func _project() -> void:
+	var keys := ["application/config/name", "application/config/icon", "display/window/handheld/orientation"]
+	var saved := keys.map(func(k: String) -> Variant: return ProjectSettings.get_setting(k))
+	ProjectSettings.set_setting(keys[0], APP.label)
+	ProjectSettings.set_setting(keys[1], Platform.icon_path)
+	ProjectSettings.set_setting(keys[2], APP.orientation)
+	Platform.gitignore_path = DIR + "/gitignore"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
+	_write(Platform.gitignore_path, ".godot/\n/android/\nbuild/\n")
+	var failed := []
+	var add := func(ok: bool, what: String) -> void:
+		if not ok:
+			failed.append(what)
+	Platform.project(add, APP)
+	_check.call(failed.is_empty(), "project: name, icon, orientation and gitignore pass (%s)" % str(failed))
+	var other := APP.duplicate()
+	other.label = "White Other"
+	other.orientation = 4
+	ProjectSettings.set_setting(keys[1], "res://art/icon.png")
+	_write(Platform.gitignore_path, ".godot/\nandroid/\n")
+	failed.clear()
+	Platform.project(add, other)
+	_check.call(failed == ["app name is White Other", "project icon is icon.svg", "handheld orientation (Android and iOS) is 4",
+			".gitignore keeps the gradle build template out"], "project: each rule fails with its message (%s)" % str(failed))
+	for i in keys.size():
+		ProjectSettings.set_setting(keys[i], saved[i])
+	Platform.gitignore_path = "res://.gitignore"
