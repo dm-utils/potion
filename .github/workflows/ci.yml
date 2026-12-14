@@ -55,6 +55,7 @@ jobs:
         working-directory: host/addons/potion
         run: |
           python3 -I tests/test_i18n_sync.py
+          python3 -I tests/test_budgets.py
 
       - name: Workflow drift check (tests on workflows made from the templates)
         run: bash host/addons/potion/tests/workflow_drift_test.sh

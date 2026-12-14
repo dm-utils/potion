@@ -23,7 +23,7 @@ else
 	echo "vectors: Godot and Python reference differ"
 	fail=1
 fi
-for t in tests/test_i18n_sync.py; do
+for t in tests/test_i18n_sync.py tests/test_budgets.py; do
 	out=$(python3 -I "$t" 2>&1)
 	rc=$?
 	echo "$out" | tail -n 1
