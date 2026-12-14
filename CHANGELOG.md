@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+Bug fix in the help panel (design 16.19). No API change.
+
+- `WhiteHelpPanel.open`: size and slide target are computed after the wrapping lines are laid out. Before, long rule
+  lines were measured at width 0, which gave a panel far taller than the screen with its close button off screen and
+  the dimmer blocking all input.
+- Kit CI, `templates/ci.yml` and `templates/ios.yml`: `--min-checks` raised to 1358.
+
 ## 0.6.0
 
 Help panel, language choice, shared platform checks and CI templates, shared par search (design 16.19 to 16.21). All
