@@ -190,6 +190,12 @@ git add .gitmodules addons/potion
   `white-<name>	test	flock -o -w 900 "$HOME/.cache/godot-white-<name>.lock" timeout 900 bash tools/check.sh`.
 - Export tests (from 0.6.0): one `tests/platform_tests.gd` that calls `platform_checks.gd` `run_all` with the `app`
   dictionary (see the script header), the two icon scripts and the boot colour; no own preset checks.
+- Level progress (from 0.7.0): a level game keeps its progress with `WhiteLevelProgress` in
+  `user://level_progress.json` (`DEFAULT_PATH`), never in the `WhiteProgress` file `user://progress.json`
+  (design 16.22).
+- Shared tools (from 0.7.0): `tools/check.sh` and CI call `addons/potion/tools/` for `i18n_sync.py --ns <game id>`,
+  `contact_sheet.py`, `check_budgets.py` (limits in the game's `tools/budgets.json`), `fetch_ci_shots.sh -R
+  <owner/repo>` and `gen_sin_table.py`, from the game root; no own copies (design 16.24).
 - Update: `git -C addons/potion fetch --tags && git -C addons/potion checkout v<new>`, copy the new templates and keep
   the `env:` block, run the game tests and the before/after screenshot comparison, commit
   `chore: update Potion to v<new>`.

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.7.0
+
+Level progress and shared tools (design 16.22 kit part, 16.24). Additions only: a game that uses none of them
+behaves as with 0.6.1. No breaking change.
+
+- `WhiteLevelProgress` (`core/level_progress.gd`): progress of a level game keyed by level id in
+  `user://level_progress.json` (`{"format": 1, "kind": "levels", "levels": {...}}`), a file of its own so a game
+  with `WhiteProgress` and levels never shares one: `empty`, `sanitize`, `read` (missing or damaged file gives
+  `empty()`), `write`, `record` (keeps the better result: lower count, then lower time; a count or time below 1 is
+  unknown and loses to a known one, so a time-only game keeps its best time) and `first_open` (first unsolved id,
+  else the last). Ids the game no longer lists and unknown keys are kept. Differs from design note 16.22: `sanitize`
+  and `read` take no id list, as no rule depends on it; the default path and the rule for unknown counts were set in
+  review.
+- Shared tools from Cap, Lie and Glove in `tools/`, run from the game root: `i18n_sync.py --ns <namespace>
+  [--csv i18n/strings.csv] push|pull` (empty and short CSV lines are skipped), `contact_sheet.py <dir> [title]`,
+  `check_budgets.py [--budgets tools/budgets.json] [web dir]` with the limits in a game's `budgets.json` (kinds
+  `size`, `area`, `count`, `web_mb`; globs honour `**`; exit 1 over budget, exit 2 for a config error, including a
+  glob that matches nothing), `gen_sin_table.py [out]`.
+- `fetch_ci_shots.sh -R <owner/repo> <dest> [branch] [--workflow ci.yml] [--artifact smoke-shots] [--title <text>]`:
+  works from any folder and takes the latest completed run of one workflow (fix: it took the latest run of any
+  workflow, which in Cap had no screenshots). It downloads into `<run>.part` and renames on success, so a missing
+  artifact, a failed or an interrupted download leaves nothing behind and is fetched again next time.
+- Kit CI and `tools/check.sh` run the Python tool tests (`tests/test_i18n_sync.py`, `tests/test_budgets.py`,
+  `tests/test_tools.py`) and `tests/fetch_ci_shots_test.sh` (fake `gh`). Kit CI, `templates/ci.yml` and
+  `templates/ios.yml`: `--min-checks` raised to 1407.
+
 ## 0.6.1
 
 Bug fix in the help panel (design 16.19). No API change.

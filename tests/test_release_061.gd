@@ -24,7 +24,8 @@ func run(check: Callable, node: Node) -> void:
 	WhiteText.lang = "nl"
 	await _fits(false)
 	await _fits(true)
-	_check.call(WhiteKit.VERSION == "0.6.1", "kit version is 0.6.1")
+	var v := Array(WhiteKit.VERSION.split(".")).map(func(p: String) -> int: return int(p))
+	_check.call(v[0] > 0 or v[1] > 6 or (v[1] == 6 and v[2] >= 1), "kit version is 0.6.1 or later (%s)" % WhiteKit.VERSION)
 
 
 func _fits(motion: bool) -> void:

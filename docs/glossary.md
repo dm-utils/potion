@@ -42,6 +42,7 @@ Terms used in the code, the design (`docs/design.md`) and the ADRs. Code names i
 | Kit version | The semantic version in `VERSION` and `WhiteKit.VERSION`; released as tag `v<version>`. |
 | Local check (`tools/check.sh`) | A repository's script with the CI test steps, run through `steef-wt test <map> test` (design 16.16). |
 | Level | One of the puzzles of a daily or practice set: easy (0), medium (1), hard (2). |
+| Level progress file | `user://level_progress.json`: per level id of a level game whether it is solved, the best count and time (`WhiteLevelProgress`, kit 0.7.0, design 16.22); separate from the progress file. |
 | Line length | The number of moves from the start position to the current state, i.e. the size of the undo history (`line_length()`). |
 | Logo text | The title as drawn on the boot screen and web loader: `WHITE <NAME>` in capitals (text key `TITLE`). |
 | Maximum content width (`_max_content_width`) | Screen hook (kit 0.3.0): the widest the screen column may be, in viewport units; wider windows get equal extra margins left and right. 0 means no limit. |

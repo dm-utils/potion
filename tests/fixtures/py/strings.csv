@@ -1,0 +1,4 @@
+keys,en,nl,_note
+MENU_PLAY,PLAY,SPELEN,
+HUD_LEFT,{count} left,nog {count},
+COMMON_BACK,Back,Terug,button

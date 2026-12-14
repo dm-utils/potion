@@ -103,6 +103,8 @@ func run(check: Callable, node: Node) -> void:
 	_lang_button()
 	_presets()
 	_project()
+	var v := Array(WhiteKit.VERSION.split(".")).map(func(p: String) -> int: return int(p))
+	_check.call(v[0] > 0 or v[1] >= 6, "kit version is 0.6.0 or later (%s)" % WhiteKit.VERSION)
 	WhiteText.lang = "nl"
 
 
