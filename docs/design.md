@@ -2776,3 +2776,82 @@ no search loop left in `sim/solver.gd`.
 3. Per game: one ticket that bumps the submodule to 0.6.0 and does 16.19 and 16.20 together (same `ui_tests.gd`,
    runner and workflows; screenshots retaken once); for the seven solver games the same ticket then does the
    16.21 wrapper with the golden compare, as a separate commit after the UI and CI commits.
+
+### 16.22 Level progress for the own-screen games (#122, follow-up D, kit part in release 0.7.0)
+
+Inventory row 10 of 16.18. *Level game*: an own-screen game with a fixed list of levels. `WhiteProgress` (format 2)
+is keyed by day; a level game needs keys by level. Decision Q00003 d1 (Steef 2026-12-13): all level games save
+progress; the game migrations are tickets of their own.
+
+```gdscript
+# core/level_progress.gd
+class_name WhiteLevelProgress extends RefCounted
+const DEFAULT_PATH := "user://progress.json"
+const FORMAT := 1                      # {"format": 1, "kind": "levels", "levels": {"<id>": entry}}
+static func empty() -> Dictionary
+static func sanitize(data: Variant) -> Dictionary                                    # unknown ids kept, bad entries dropped
+static func read(path: String) -> Dictionary                                         # missing/damaged: empty(), no engine error
+static func write(path: String, data: Dictionary) -> bool
+static func record(data: Dictionary, id: String, count: int, time_ms: int) -> Dictionary  # keeps the better result
+static func first_open(data: Dictionary, level_ids: PackedStringArray) -> String     # first unsolved id, else the last id
+```
+
+- Entry: `{"solved": bool, "count": int, "time_ms": int}`. Rules as `WhiteProgress`: numbers count only as whole JSON
+  numbers (count >= 1, else 0), negative time becomes 0, unknown keys at the top level and per entry are kept, a
+  higher `format` is kept. An entry that is not a dictionary or has no bool `solved`, and an empty id, are dropped.
+- Ids the game no longer lists are kept, so removing and restoring a level loses nothing; level order and content
+  stay in the game, which is why `sanitize` and `read` take no id list.
+- `record` returns a copy: the level is solved; an earlier solved result stays when it is better or equal (lower
+  count, then lower time); a count below 1 is unknown and always replaced. Unknown keys of the entry are kept.
+- `first_open`: the first id of `level_ids` without a solved entry; all solved gives the last id; no ids gives `""`.
+- A game uses `WhiteAttempt` for move, undo and restart, calls `record` and `write` on solve and starts at
+  `first_open`. A game with an own file (Maze `profile.json`) converts it once when `progress.json` is missing and
+  leaves the old file.
+
+Tests: `tests/test_level_progress.gd` (empty, damaged files, unknown id kept, better result kept, `first_open` with
+none, some and all solved, repeated write gives the same file, restart after solving level 2 opens level 3).
+
+### 16.24 Shared tools for translations, budgets and screenshots (#124, follow-up F, release 0.7.0)
+
+Inventory row 13 of 16.18. Cap, Lie and Glove had the same five tools with only the game name in them. They move to
+`tools/`; every tool runs from the game root (paths relative to the current folder) or, for `fetch_ci_shots.sh`, from
+any folder. Python tools are stdlib only and run with `python3 -I`.
+
+| Tool | Game input |
+|---|---|
+| `i18n_sync.py` | `--ns <namespace>`, `--csv` (default `i18n/strings.csv`) |
+| `contact_sheet.py` | `<shots dir> [title]` (default title `Screenshots`) |
+| `fetch_ci_shots.sh` | `-R <owner/repo> <dest> [branch=develop]`, `--workflow` (default `ci.yml`), `--artifact` (default `smoke-shots`), `--title` (default the repo name) |
+| `check_budgets.py` | `tools/budgets.json` (or `--budgets`), optional web build folder |
+| `gen_sin_table.py` | output file (default `data/sin_table.json`) |
+
+**`budgets.json`.** A list of `{"name", "glob", "kind", "max"}`. `size`: every `.png` or `.svg` matching the glob,
+longest side in px. `area`: every folder matching the glob, its `.svg` parts at their import scale as one square,
+side in px. `count`: files matching the glob (recursive `**`), `build/` and dot folders left out. `web_mb`: files of
+the web folder matching the glob, the `.br` file when there is one, in MB; only when a web folder is given. Rows are
+printed as a Markdown table in the order of the file; exit 1 when one is over, a plain message for a missing or
+malformed file. Cap's budgets as an example:
+
+```json
+[
+  {"name": "island", "glob": "assets/island/*.png", "kind": "size", "max": 2048},
+  {"name": "animals", "glob": "assets/animals/*", "kind": "area", "max": 1024},
+  {"name": "looks", "glob": "assets/looks/*", "kind": "area", "max": 1024},
+  {"name": "shaders", "glob": "**/*.gdshader", "kind": "count", "max": 3},
+  {"name": "web download", "glob": "*", "kind": "web_mb", "max": 30}
+]
+```
+
+The old script also counted inline `shader_type` code in `.tscn`, `.tres` and `.gd` files; no game has any, so the
+count is files only.
+
+**`fetch_ci_shots.sh`.** Every `gh` call gets `-R`. The run is the latest completed run of the given workflow on the
+branch (the old script took the latest run of any workflow, in Cap "Verify scores" without screenshots). Missing
+`-R` or a wrong argument: usage, exit 2. No run: message, exit 1. The folder for the run exists: "already have", no
+download. Artifact missing: the empty folder is removed, exit 1. Then `<dest>/index.html` is rebuilt from all run
+folders, newest first.
+
+Tests: `tests/test_i18n_sync.py` (fake server, namespace from `--ns`), `tests/test_budgets.py` (fixture tree with
+Cap's budgets: pass with today's table, over budget, missing glob, glob without matches, web folder),
+`tests/test_tools.py` (contact sheet, sin table); run by `tools/check.sh` and kit CI. `fetch_ci_shots.sh` is checked
+by hand against Cap. Stays in the games: `web_smoke.py`, sound synthesis, generators, `i18n_add_nl.py`.
