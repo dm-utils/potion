@@ -3,7 +3,7 @@
 ## 0.7.0
 
 Level progress and shared tools (design 16.22 kit part, 16.24). Additions only: a game that uses none of them
-behaves as with 0.6.0. No breaking change.
+behaves as with 0.6.1. No breaking change.
 
 - `WhiteLevelProgress` (`core/level_progress.gd`): progress of a level game keyed by level id in
   `user://level_progress.json` (`{"format": 1, "kind": "levels", "levels": {...}}`), a file of its own so a game
@@ -23,8 +23,17 @@ behaves as with 0.6.0. No breaking change.
   workflow, which in Cap had no screenshots). It downloads into `<run>.part` and renames on success, so a missing
   artifact, a failed or an interrupted download leaves nothing behind and is fetched again next time.
 - Kit CI and `tools/check.sh` run the Python tool tests (`tests/test_i18n_sync.py`, `tests/test_budgets.py`,
-  `tests/test_tools.py`) and `tests/fetch_ci_shots_test.sh` (fake `gh`). Kit CI and `templates/ci.yml`:
-  `--min-checks` raised to 1398.
+  `tests/test_tools.py`) and `tests/fetch_ci_shots_test.sh` (fake `gh`). Kit CI, `templates/ci.yml` and
+  `templates/ios.yml`: `--min-checks` raised to 1407.
+
+## 0.6.1
+
+Bug fix in the help panel (design 16.19). No API change.
+
+- `WhiteHelpPanel.open`: size and slide target are computed after the wrapping lines are laid out. Before, long rule
+  lines were measured at width 0, which gave a panel far taller than the screen with its close button off screen and
+  the dimmer blocking all input.
+- Kit CI, `templates/ci.yml` and `templates/ios.yml`: `--min-checks` raised to 1358.
 
 ## 0.6.0
 
