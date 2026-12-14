@@ -51,6 +51,11 @@ jobs:
           python3 -I host/addons/potion/tools/reference/white_rng.py > python.txt
           diff godot.txt python.txt
 
+      - name: Python tool tests
+        working-directory: host/addons/potion
+        run: |
+          python3 -I tests/test_i18n_sync.py
+
       - name: Workflow drift check (tests on workflows made from the templates)
         run: bash host/addons/potion/tests/workflow_drift_test.sh
 
