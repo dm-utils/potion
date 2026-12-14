@@ -24,6 +24,7 @@ func run(check: Callable, node: Node) -> void:
 	WhiteText.lang = "nl"
 	await _fits(false)
 	await _fits(true)
+	_check.call(WhiteKit.VERSION == "0.6.1", "kit version is 0.6.1")
 
 
 func _fits(motion: bool) -> void:
