@@ -15,6 +15,7 @@ func run(check: Callable, _node: Node) -> void:
 	_record()
 	_first_open()
 	_repeated_write()
+	_check.call(WhiteKit.VERSION == "0.7.0", "kit version is 0.7.0")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 

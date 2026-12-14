@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.0
+
+Level progress and shared tools (design 16.22 kit part, 16.24). Additions only: a game that uses none of them
+behaves as with 0.6.0. No breaking change.
+
+- `WhiteLevelProgress` (`core/level_progress.gd`): progress of a level game keyed by level id in
+  `user://progress.json` (`{"format": 1, "kind": "levels", "levels": {...}}`): `empty`, `sanitize`, `read` (missing
+  or damaged file gives `empty()`), `write`, `record` (keeps the better result: lower count, then lower time) and
+  `first_open` (first unsolved id, else the last). Ids the game no longer lists and unknown keys are kept. Differs
+  from design note 16.22 in one point: `sanitize` and `read` take no id list, as no rule depends on it.
+- Shared tools from Cap, Lie and Glove in `tools/`, run from the game root: `i18n_sync.py --ns <namespace>
+  [--csv i18n/strings.csv] push|pull`, `contact_sheet.py <dir> [title]`, `check_budgets.py [--budgets
+  tools/budgets.json] [web dir]` with the limits in a game's `budgets.json` (kinds `size`, `area`, `count`,
+  `web_mb`), `gen_sin_table.py [out]`.
+- `fetch_ci_shots.sh -R <owner/repo> <dest> [branch] [--workflow ci.yml] [--artifact smoke-shots] [--title <text>]`:
+  works from any folder and takes the latest completed run of one workflow (fix: it took the latest run of any
+  workflow, which in Cap had no screenshots). A missing artifact leaves no empty folder.
+- Kit CI and `tools/check.sh` run the Python tool tests (`tests/test_i18n_sync.py`, `tests/test_budgets.py`,
+  `tests/test_tools.py`). Kit CI and `templates/ci.yml`: `--min-checks` raised to 1393.
+
 ## 0.6.0
 
 Help panel, language choice, shared platform checks and CI templates, shared par search (design 16.19 to 16.21). All
