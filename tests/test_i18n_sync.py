@@ -71,6 +71,19 @@ try:
     check(any(s["key"] == "COMMON_BACK" and s["en"] == "Back" and s["code"]["nl"] == "Terug" and s["context"] for s in body["strings"]),
           "push sends English, context and the code's Dutch")
 
+    ragged = os.path.join(tmp, "ragged.csv")
+    with open(ragged, "w", encoding="utf-8", newline="") as fh:
+        fh.write("keys,en,nl\nMENU_PLAY,PLAY,SPELEN\n\nSHORT,Short\nKEY_ONLY\n")
+    code, _ = run(["--ns", NS, "--csv", ragged, "pull"])
+    with open(ragged, encoding="utf-8", newline="") as fh:
+        text = fh.read()
+    check(code == 0 and text == "keys,en,nl\nMENU_PLAY,PLAY,SPEEL!\n\nSHORT,Short\nKEY_ONLY\n",
+          "pull skips an empty line and lines w/o the language column, keeps them")
+    sent.clear()
+    code, _ = run(["--ns", NS, "--csv", ragged, "push"])
+    check(code == 0 and [(s["key"], s["code"]) for s in sent[0][3]["strings"]] == [("MENU_PLAY", {"nl": "SPEEL!"}), ("SHORT", {"nl": ""})],
+          "push skips an empty line and a key w/o English, a missing language column is empty")
+
     sent.clear()
     code, out = run(["pull", "--csv", path])
     check(code == 2 and not sent, "missing --ns is a usage error")

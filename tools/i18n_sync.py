@@ -68,11 +68,21 @@ def read_csv(path: str):
     return rows[0], rows[1:]
 
 
+def has_text(row: list) -> bool:
+    """A string row: key and English; empty lines and a lone key are skipped."""
+    return len(row) > 1 and row[0] != ""
+
+
+def cell(row: list, col: int) -> str:
+    return row[col] if col < len(row) else ""
+
+
 def push(ns: str, path: str) -> None:
     url, headers = config()
     header, body = read_csv(path)
     langs = [h for h in header[2:] if not h.startswith("_")]
-    strings = [{"key": r[0], "en": r[1], "context": context_for(r[0]), "code": {lang: r[header.index(lang)] for lang in langs}} for r in body if r and r[0]]
+    strings = [{"key": r[0], "en": r[1], "context": context_for(r[0]), "code": {lang: cell(r, header.index(lang)) for lang in langs}}
+               for r in body if has_text(r)]
     res = call("POST", f"{url}/api/sync/source", headers, {"ns": ns, "langs": langs, "strings": strings})
     print(f"i18n push: {res.get('strings')} strings, English changed: {res.get('english_changed')}, removed: {res.get('removed')}")
 
@@ -87,6 +97,8 @@ def pull(ns: str, path: str) -> None:
             continue
         col = header.index(lang)
         for r in body:
+            if not has_text(r) or len(r) <= col:
+                continue
             text = texts.get(r[0])
             if text is None:
                 continue
