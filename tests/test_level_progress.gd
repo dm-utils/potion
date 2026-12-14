@@ -28,6 +28,8 @@ func _write(text: String) -> void:
 func _empty() -> void:
 	var e := WhiteLevelProgress.empty()
 	_check.call(e == {"format": 1, "kind": "levels", "levels": {}}, "level progress: empty structure")
+	_check.call(WhiteLevelProgress.DEFAULT_PATH == "user://level_progress.json"
+			and WhiteLevelProgress.DEFAULT_PATH != WhiteProgress.DEFAULT_PATH, "level progress: own file, not the WhiteProgress file")
 	for bad: Variant in [null, [1], "x", 5, {"levels": 5}, {"levels": [1]}]:
 		_check.call(WhiteLevelProgress.sanitize(bad) == e, "level progress: %s gives empty" % JSON.stringify(bad))
 	_check.call(WhiteLevelProgress.read("user://potion_test_level_missing.json") == e, "level progress: missing file gives empty")
@@ -84,6 +86,16 @@ func _record() -> void:
 	_check.call(WhiteLevelProgress.record(damaged, "3", 50, 1).levels["3"].count == 50, "record: unknown count (0) is replaced")
 	_check.call(WhiteLevelProgress.record({}, "1", -1, -5).levels["1"] == {"solved": true, "count": 0, "time_ms": 0},
 			"record: no levels key and negative input give a defined entry")
+	_check.call(WhiteLevelProgress.record(a, "1", 0, 100).levels["1"] == {"solved": true, "count": 10, "time_ms": 5000},
+			"record: known count not replaced by an unknown count (0)")
+	var timed := WhiteLevelProgress.record(d, "3", 0, 4000)
+	_check.call(WhiteLevelProgress.record(timed, "3", 0, 9000).levels["3"].time_ms == 4000,
+			"record: time only (both counts 0), higher time does not replace")
+	_check.call(WhiteLevelProgress.record(timed, "3", 0, 3000).levels["3"].time_ms == 3000,
+			"record: time only (both counts 0), lower time replaces")
+	var no_time := {"levels": {"4": {"solved": true, "count": 0, "time_ms": 0}}}
+	_check.call(WhiteLevelProgress.record(no_time, "4", 0, 7000).levels["4"].time_ms == 7000,
+			"record: time only, unknown time (0) is replaced")
 
 
 func _first_open() -> void:

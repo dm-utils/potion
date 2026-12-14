@@ -4,7 +4,7 @@ extends RefCounted
 ## {"solved": true, "count": 12, "time_ms": 41250}}}. Read so that a damaged file never stops the game; entry rules as
 ## in WhiteProgress (whole JSON numbers, negatives become 0, unknown keys kept at the top and per entry).
 
-const DEFAULT_PATH := "user://progress.json"
+const DEFAULT_PATH := "user://level_progress.json"
 const FORMAT := 1
 const KIND := "levels"
 
@@ -53,7 +53,8 @@ static func write(path: String, data: Dictionary) -> bool:
 	return WhiteProgress.write(path, data)
 
 
-## Copy of data with level id solved; an earlier result is kept when better (lower count, then lower time)
+## Copy of data with level id solved; an earlier result is kept when better or equal (lower count, then lower time;
+## a count or time below 1 is unknown and loses to a known one)
 static func record(data: Dictionary, id: String, count: int, time_ms: int) -> Dictionary:
 	var out := data.duplicate(true)
 	if not out.get("levels") is Dictionary:
@@ -95,13 +96,20 @@ static func _solved(e: Variant) -> bool:
 	return e is Dictionary and (e as Dictionary).get("solved") == true
 
 
-# count below 1 is unknown (damaged entry): any fresh result wins
 static func _better_or_equal(old: Dictionary, fresh: Dictionary) -> bool:
-	var c := _int(old.get("count"))
-	var t := _int(old.get("time_ms"))
-	if not _solved(old) or c < 1:
+	if not _solved(old):
 		return false
-	return c < fresh.count or (c == fresh.count and t <= fresh.time_ms)
+	var by_count := _compare(_int(old.get("count")), fresh.count)
+	if by_count != 0:
+		return by_count < 0
+	return _compare(_int(old.get("time_ms")), fresh.time_ms) <= 0
+
+
+# below 1 is unknown (time-only game or damaged entry): known beats unknown, two unknowns are equal
+static func _compare(a: int, b: int) -> int:
+	if a < 1 or b < 1:
+		return int(a < 1) - int(b < 1)
+	return signi(a - b)
 
 
 static func _int(v: Variant) -> int:
