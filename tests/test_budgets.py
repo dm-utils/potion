@@ -99,19 +99,30 @@ try:
           "over budget: rows marked OVER")
     check("island atlas.png (longest side): 512 px > 500 px" in err and "shaders: 1 > 0" in err, "over budget: each failure named")
 
-    code, out, _ = run([], [{"name": "tiles", "glob": "assets/none/*.png", "kind": "size", "max": 1}])
-    check(code == 0 and "tiles" not in out and "|---|" in out, "glob that matches nothing: no rows, passes")
+    nothing = [{"name": "tiles", "glob": "assets/none/*.png", "kind": "size", "max": 1},
+               {"name": "parts", "glob": "assets/none/*", "kind": "area", "max": 1},
+               {"name": "sounds", "glob": "**/*.ogg", "kind": "count", "max": 1},
+               {"name": "web", "glob": "*.none", "kind": "web_mb", "max": 1}]
+    code, out, err = run(["build/web"], nothing)
+    check(code == 2 and all(f"budget {b['name']} ({b['glob']}) matches nothing" in err for b in nothing),
+          "glob that matches nothing: config error, exit 2, each budget named")
+    code, _, err = run([], [nothing[0], dict(CAP[3], max=0)])
+    check(code == 2 and "tiles" in err and "shaders: 1 > 0" in err, "matches nothing and over budget: exit 2, both named")
+
+    put("assets/tiles/a/b/deep.png", png(64, 32))
+    code, out, _ = run([], [{"name": "tiles", "glob": "assets/tiles/**/*.png", "kind": "size", "max": 100}])
+    check(code == 0 and "| tiles deep.png (longest side) | 64 px | 100 px | ok |" in out, "size: ** matches recursively")
 
     code, _, err = run([], [{"name": "island", "kind": "size", "max": 1}])
-    check(code == 1 and "entry 1" in err and "lacks glob" in err, "missing glob: plain message")
+    check(code == 2 and "entry 1" in err and "lacks glob" in err, "missing glob: plain message, exit 2")
     code, _, err = run([], [{"name": "x", "glob": "*", "kind": "weight", "max": 1}])
-    check(code == 1 and "kind 'weight'" in err, "unknown kind: plain message")
+    check(code == 2 and "kind 'weight'" in err, "unknown kind: plain message, exit 2")
     code, _, err = run([], [{"name": "x", "glob": "*", "kind": "count", "max": "3"}])
-    check(code == 1 and "expected a number" in err, "max that is no number: plain message")
+    check(code == 2 and "expected a number" in err, "max that is no number: plain message, exit 2")
     code, _, err = run(["--budgets", "nope.json"])
-    check(code == 1 and "cannot read nope.json" in err, "missing budgets file: plain message")
+    check(code == 2 and "cannot read nope.json" in err, "missing budgets file: plain message, exit 2")
     code, _, err = run(["build/none"], CAP)
-    check(code == 1 and "no web folder" in err, "missing web folder: plain message")
+    check(code == 2 and "no web folder" in err, "missing web folder: plain message, exit 2")
 finally:
     os.chdir(start)
     shutil.rmtree(tmp, ignore_errors=True)
