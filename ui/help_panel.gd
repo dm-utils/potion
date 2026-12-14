@@ -20,6 +20,7 @@ var end_position := Vector2.ZERO
 
 var _motion := true
 var _closing := false
+var _col: VBoxContainer
 
 
 ## Adds the panel and its dimmer to parent; returns the panel already open in parent when there is one. Lines at
@@ -38,7 +39,7 @@ static func open(parent: Control, title: String, lines: PackedStringArray, color
 	p.dimmer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(p.dimmer)
 	parent.add_child(p)
-	p.reset_size()
+	p._fit()
 	var vp := parent.size if parent.size.x > 0.0 and parent.size.y > 0.0 else parent.get_viewport_rect().size
 	p.end_position = ((vp - p.size) / 2.0).round()
 	p.close_btn.grab_focus()
@@ -63,21 +64,31 @@ func _build(title: String, lines: PackedStringArray, colors: Dictionary, dim_fro
 	box.shadow_size = 12
 	box.set_content_margin_all(24)
 	add_theme_stylebox_override("panel", box)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", WhiteTheme.SPACING)
-	col.custom_minimum_size.x = MAX_WIDTH - 48.0
-	add_child(col)
+	_col = VBoxContainer.new()
+	_col.add_theme_constant_override("separation", WhiteTheme.SPACING)
+	_col.custom_minimum_size.x = MAX_WIDTH - 48.0
+	add_child(_col)
 	title_label = WhiteUi.label(title, WhiteTheme.FONT_BUTTON, WhiteArt.color(colors, "text"))
-	col.add_child(title_label)
+	_col.add_child(title_label)
 	for i in lines.size():
 		var l := WhiteUi.label(lines[i], WhiteTheme.FONT_BUTTON, WhiteArt.color(colors, "dim" if i >= dim_from else "text"))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line_labels.append(l)
-		col.add_child(l)
+		_col.add_child(l)
 	close_btn = WhiteUi.button(WhiteText.t("close"), close)
 	close_btn.focus_mode = Control.FOCUS_ALL
 	WhiteArt.style_button(close_btn, colors)
-	col.add_child(close_btn)
+	_col.add_child(close_btn)
+
+
+# wrapping labels measure at width 0 until their containers sort (deferred); sort now so size and slide target are final
+func _fit() -> void:
+	reset_size()
+	notification(NOTIFICATION_SORT_CHILDREN)
+	_col.notification(NOTIFICATION_SORT_CHILDREN)
+	for l in line_labels:
+		l.update_minimum_size()
+	reset_size()
 
 
 ## Slides out (at once without motion), then frees panel and dimmer; emits closed once, also when called again or
