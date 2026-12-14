@@ -1,6 +1,7 @@
 #!/bin/bash
 # Local check of Potion, same steps as .github/workflows/ci.yml: import and kit tests in the host project, reference
-# vectors, Python tool tests, workflow drift tests, determinism grep. Prints "check ok" or "check failed"; exit 0 or 1.
+# vectors, Python tool tests, workflow drift and screenshot fetch tests, determinism grep. Prints "check ok" or
+# "check failed"; exit 0 or 1.
 # Usage: bash tools/check.sh (from the repo root)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -29,10 +30,12 @@ for t in tests/test_i18n_sync.py tests/test_budgets.py tests/test_tools.py; do
 	echo "$out" | tail -n 1
 	[ $rc = 0 ] || { echo "$out" | grep -E '^FAIL|Error'; fail=1; }
 done
-out=$(bash tests/workflow_drift_test.sh 2>&1)
-rc=$?
-echo "$out" | tail -n 1
-[ $rc = 0 ] || { echo "$out" | grep -E '^FAIL'; fail=1; }
+for t in tests/workflow_drift_test.sh tests/fetch_ci_shots_test.sh; do
+	out=$(bash "$t" 2>&1)
+	rc=$?
+	echo "$out" | tail -n 1
+	[ $rc = 0 ] || { echo "$out" | grep -E '^FAIL'; fail=1; }
+done
 if grep -rnE 'RandomNumberGenerator|randi\(|randf\(|randomize\(' core tools --include='*.gd'; then
 	echo "engine random used in core/ or tools/"
 	fail=1

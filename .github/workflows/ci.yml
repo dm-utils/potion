@@ -61,6 +61,9 @@ jobs:
       - name: Workflow drift check (tests on workflows made from the templates)
         run: bash host/addons/potion/tests/workflow_drift_test.sh
 
+      - name: Screenshot fetch tests (fake gh)
+        run: bash host/addons/potion/tests/fetch_ci_shots_test.sh
+
       - name: Determinism (no engine random in core/ and tools/)
         working-directory: host/addons/potion
         run: |

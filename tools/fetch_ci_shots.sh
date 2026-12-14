@@ -35,12 +35,19 @@ read -r id sha when <<< "$line"
 stamp="$(echo "$when" | sed -E 's/T([0-9]{2}):([0-9]{2}).*/_\1\2/')_${sha}"
 target="$dest/$stamp"
 if [ -d "$target" ]; then echo "already have $stamp"; else
-  mkdir -p "$target"
-  if ! gh run download "$id" -R "$repo" -n "$artifact" -D "$target"; then
-    rmdir "$target" 2> /dev/null || true
-    echo "run $id ($sha) has no artifact $artifact" >&2
+  # download into .part, rename only when complete, so a failed or interrupted run is fetched again next time
+  part="$target.part"
+  rm -rf -- "$part"
+  trap 'rm -rf -- "$part"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  mkdir -p "$part"
+  if ! gh run download "$id" -R "$repo" -n "$artifact" -D "$part"; then
+    echo "run $id ($sha): no artifact $artifact, or the download failed" >&2
     exit 1
   fi
+  mv -- "$part" "$target"
+  trap - EXIT INT TERM
   echo "downloaded run $id ($sha) -> $target"
 fi
 
@@ -50,7 +57,7 @@ fi
   echo "<title>$title screenshots</title><style>body{margin:0;padding:16px;font-family:system-ui,sans-serif;background:#f4f6f8;color:#1d2a36}"
   echo 'a{color:#1F6F9F}li{margin:6px 0}@media (prefers-color-scheme:dark){body{background:#0f1720;color:#e6edf3}a{color:#5FD3C9}}</style></head><body>'
   echo "<h1>$title screenshots per CI run</h1><ul>"
-  for d in $(ls -1 "$dest" | grep -E '^[0-9]{4}-' | sort -r); do
+  for d in $(ls -1 "$dest" | grep -E '^[0-9]{4}-[^.]+$' | sort -r); do
     n=$(ls -1 "$dest/$d" | grep -c '\.png$' || true)
     echo "<li><a href=\"$d/index.html\">$d</a> — $n screens</li>"
   done
